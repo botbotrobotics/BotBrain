@@ -32,7 +32,7 @@ from std_srvs.srv import SetBool, Trigger
 # Make sibling 'utils' package importable when this script is installed
 # under lib/<pkg>/ (where 'utils/' is installed alongside it by CMake).
 # sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from BotBrain.botbrain_ws.src.bot_jetson_stats.scripts.utils.wifi_utils import (
+from utils.wifi_utils import (
     set_use_sudo,
     resolve_wifi_interface,
     wifi_rescan,

@@ -14,8 +14,8 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy, DurabilityPo
 # lib/ is installed alongside this script (lib/bot_yolo/lib/) and lives at
 # scripts/lib/ in the source tree — both are the script's own directory.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from BotBrain.botbrain_ws.src.bot_yolo.scripts.lib.yolo_model import YoloModel
-from BotBrain.botbrain_ws.src.bot_yolo.scripts.lib.update import Update
+from lib.yolo_model import YoloModel
+from lib.update import Update
 
 # SetYoloFilter.command: what to edit (must match the .srv doc)
 CMD_CONF = 1      # set confidence (model + upload filter)

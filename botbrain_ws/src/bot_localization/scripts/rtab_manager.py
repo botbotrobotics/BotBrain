@@ -19,9 +19,9 @@ from bot_custom_interfaces.srv import SetLocalization, SetMapping, LoadDB, SaveD
 from ament_index_python.packages import get_package_share_directory, PackageNotFoundError
 import yaml
 
-from BotBrain.botbrain_ws.src.bot_localization.scripts.utils.map_analysis import analyze_db, format_report, to_json
-from BotBrain.botbrain_ws.src.bot_localization.scripts.utils.map_server_control import MapServerController
-from BotBrain.botbrain_ws.src.bot_localization.scripts.utils.map_relay import MapRelay
+from utils.map_analysis import analyze_db, format_report, to_json
+from utils.map_server_control import MapServerController
+from utils.map_relay import MapRelay
 
 # Database directory path will be constructed dynamically based on robot_model parameter
 

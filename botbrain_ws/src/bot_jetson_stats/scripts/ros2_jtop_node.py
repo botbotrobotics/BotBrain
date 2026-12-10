@@ -14,7 +14,7 @@ import jtop
 
 from bot_custom_interfaces.srv import NVPModel, JetsonClocks, Fan
 
-from BotBrain.botbrain_ws.src.bot_jetson_stats.bot_jetson_stats.utils import (
+from bot_jetson_stats.utils import (
     other_status,
     board_status,
     disk_status,
