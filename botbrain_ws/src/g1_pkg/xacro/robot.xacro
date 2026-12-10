@@ -35,15 +35,30 @@
     <joint name="$(arg prefix)interface_joint" type="fixed">
         <parent link="$(arg prefix)torso_link"/>
         <child link="$(arg prefix)interface_link"/>
-        <origin xyz="-0.078011 0.000236 0.166849" rpy="0 -1.5708 0"/>
+        <origin xyz="-0.077971 0.000255 0.160185" rpy="0 -1.5708 0"/>
     </joint>
 
     <link name="$(arg prefix)interface_link">
         <visual>
         <origin xyz="0 0 0" rpy="0 0 0"/>
         <geometry>
-            <mesh filename="package://g1_pkg/meshes/g1_interface.obj" scale="1 1 1"/>
+            <mesh filename="package://g1_pkg/meshes/g1_interface.obj" scale="0.01 0.01 0.01"/>
         </geometry>
+        </visual>
+    </link>
+
+    <joint name="$(arg prefix)botbrain_joint" type="fixed">
+        <origin rpy="0 0 0" xyz="0 0 0"/>
+        <parent link="$(arg prefix)interface_link"/>
+        <child link="$(arg prefix)botbrain_case"/>
+    </joint>
+
+    <link name="$(arg prefix)botbrain_case">
+        <visual>
+            <origin rpy="0 0 0" xyz="0 0 0"/>
+            <geometry>
+                <mesh filename="package://g1_pkg/meshes/botbrain.obj" scale="0.01 0.01 0.01"/>
+            </geometry>
         </visual>
     </link>
 

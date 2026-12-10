@@ -1,6 +1,13 @@
 # Environment variables
 .env
 
+# Per-robot configuration, created by utils/install.sh from utils/templates/
+botbrain_ws/robot_config.yaml
+botbrain_ws/cyclonedds_config.xml
+
+# macOS Finder metadata
+.DS_Store
+
 # IDE
 .vscode
 
@@ -8,3 +15,13 @@
 botbrain_ws/build
 botbrain_ws/install
 botbrain_ws/log
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Robot maps: RTAB-Map databases and 2D exports that rtab_manager writes into
+# src/<robot>_pkg/maps/. They belong to each robot, so only the folder itself is
+# versioned (the build installs it and rtab_manager needs it to exist).
+botbrain_ws/src/*_pkg/maps/*
+!botbrain_ws/src/*_pkg/maps/.gitkeep

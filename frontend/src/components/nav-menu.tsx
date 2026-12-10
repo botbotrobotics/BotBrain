@@ -1,205 +1,103 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useEffect } from 'react';
+import { motion } from 'framer-motion';
 import NavButtonEnhanced from './ui/nav-button-enhanced';
-import Image from 'next/image';
 import { useHeader } from '../contexts/HeaderContext';
-import { MenuActionType } from '../types/RobotActionTypes';
 import useWindowWidth from '@/hooks/useWindowWidth';
 import { JoysticksWrapper } from './ui/JoysticksWrapper';
-import useMenuActions from '@/hooks/useMenuActions';
-import { usePathname } from 'next/navigation';
-import Link from 'next/link';
-import {
-  Network,
-  Layout,
-  FlaskConical,
-  Sparkles,
-  MapIcon,
-  Heart,
-  Volume2,
-  User,
-  Settings,
-  ChevronDown,
-  ChevronUp,
-  Home,
-  LayoutDashboard
-} from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import MobileControlCenter from './mobile-control-center/MobileControlCenter';
+import useNavEntries, { NAV_PREFETCH_ROUTES, NavEntry } from '@/hooks/useNavEntries';
+import { useNavPreferences } from '@/contexts/NavPreferencesContext';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { TAB_LAYOUT_TRANSITION } from './nav/TabsMenu';
+import { cn } from '@/utils/cn';
 
-const defaultPath = '/icons/list-purple.svg';
-
+/**
+ * Center of the header. On desktop it shows only the user's favourite tabs;
+ * every tab is in the ☰ menu (TabsMenu) at the left of the header. Below xl
+ * it is the mobile control center button instead.
+ */
 export default function NavMenu() {
-  const [open, setOpen] = useState(false);
-  const [listIcon, setListIcon] = useState(defaultPath);
-  const [isDarkMode, setIsDarkMode] = useState(false);
-  const { joystickEnabled } = useHeader();
-  const menuRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  const { joystickEnabled, navMenuCollapsed, updateNavMenuCollapsed } = useHeader();
+  const { entries, isActive, activate } = useNavEntries();
+  const { favorites, editingTabs, draggingTab } = useNavPreferences();
+  const { t } = useLanguage();
   const collapsibleBreakpoint = 1280; // Changed to xl breakpoint for tablets to use mobile
-  const pathname = usePathname();
+  const router = useRouter();
 
-  const { navMenuCollapsed, updateNavMenuCollapsed } = useHeader();
+  // Warm the router cache for top-nav targets so a click doesn't fetch the
+  // route cold (prefetch is a no-op in dev; production only).
+  useEffect(() => {
+    NAV_PREFETCH_ROUTES.forEach((path) => router.prefetch(path));
+  }, [router]);
 
   const desktopNavClasses = navMenuCollapsed ? 'hidden' : 'hidden xl:flex items-center gap-3';
   const mobileNavClasses = navMenuCollapsed ? 'relative xl:hidden' : 'hidden';
-  const menuActions = useMenuActions();
 
-  // Icon mapping for menu items
-  const iconMap: Record<string, React.ComponentType<any> | null> = {
-    'Dashboard': LayoutDashboard,
-    'Fleet': Network,
-    'Robot Control': null, // Keep custom SVG for Robot Control
-    'My UI': Layout,
-    'Labs': FlaskConical,
-    'AI': Sparkles,
-    'Maps': MapIcon,
-    'Health': Heart,
-    'Soundboard': Volume2,
-    'User': User,
-    'Settings': Settings,
-    'Extras': (typeof menuActions.extras.icon === 'string' && menuActions.extras.icon.includes('chevron-up')) ? ChevronUp : ChevronDown
-  };
-
-  // OSS nav items - always available
-  const ossNavButtons: MenuActionType[] = [
-    menuActions.dashboard,
-    menuActions.fleet,
-    menuActions.home,
-    menuActions.myUi,
-    menuActions.labs,
-    menuActions.maps,
-    menuActions.health,
-    menuActions.user,
-    menuActions.settings,
-    menuActions.extras,
-  ];
-
-  // Pro nav items - only available in Pro builds
-  const proNavButtons: MenuActionType[] = __PRO__ ? [
-    menuActions.ai,
-    menuActions.soundboard,
-  ] : [];
-
-  // Insert Pro items before user/settings/extras
-  const navButtons: MenuActionType[] = [
-    ...ossNavButtons.slice(0, -3), // All items except user, settings, extras
-    ...proNavButtons,
-    ...ossNavButtons.slice(-3), // user, settings, extras
-  ];
+  // Favourites the build and robot offer, in the order the user arranged them
+  // in the ☰ menu
+  const favoriteEntries = favorites
+    .map((key) => entries.find((entry) => entry.key === key))
+    .filter((entry): entry is NavEntry => Boolean(entry));
 
   const width = useWindowWidth();
-
-  // Check for dark mode from DOM
-  useEffect(() => {
-    const checkDarkMode = () => {
-      const isDark = document.documentElement.classList.contains('dark');
-      setIsDarkMode(isDark);
-      if (isDark) {
-        setListIcon('/icons/white/list.svg');
-      } else {
-        setListIcon(defaultPath);
-      }
-    };
-
-    // Initial check
-    checkDarkMode();
-
-    // Observe changes to the dark class
-    const observer = new MutationObserver(checkDarkMode);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class'],
-    });
-
-    return () => observer.disconnect();
-  }, []);
 
   // Atualiza o estado do header conforme a largura da janela do navegador
   useEffect(() => {
     const collapsed = width < collapsibleBreakpoint;
     updateNavMenuCollapsed(collapsed);
-    if (!collapsed) setOpen(false);
   }, [width, updateNavMenuCollapsed, collapsibleBreakpoint]);
-
-  // Fecha o menu se clicar fora (válido para a versão mobile)
-  useEffect(() => {
-    const handler = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
 
   return (
     <nav className="flex flex-row justify-end">
       {/* Desktop Version: visible from xl breakpoint only */}
-      <div className={desktopNavClasses}>
-        {/* <span>{width}px</span> */}
-        {navButtons.map((btn, index) => (
-          <NavButtonEnhanced
-            key={index}
-            name={btn.label}
-            icon={iconMap[btn.label] || btn.icon}
-            onClick={btn.action}
-            size={btn.iconDefaultSize || 20}
-            isActive={
-              (btn.label === 'Dashboard' && pathname === '/dashboard') ||
-              (btn.label === 'Fleet' && pathname === '/fleet') ||
-              (btn.label === 'Home' && pathname === '/robot-home') ||
-              (btn.label === 'My UI' && pathname === '/my-ui') ||
-              (btn.label === 'User' && pathname === '/profile') ||
-              (btn.label === 'Settings' && pathname === '/settings') ||
-              (btn.label === 'Labs' && pathname === '/labs') ||
-              (btn.label === 'AI' && pathname === '/ai') ||
-              (btn.label === 'Maps' && pathname === '/maps') ||
-              (btn.label === 'Soundboard' && pathname === '/soundboard') ||
-              (btn.label === 'Health' && pathname === '/health')
-            }
-          />
-        ))}
-      </div>
-
-      {/* Mobile Version: displayed only on screens smaller than lg */}
-      <div className={mobileNavClasses} ref={menuRef}>
-        {/* Hamburger button */}
-        <button
-          ref={buttonRef}
-          onClick={() => setOpen(!open)}
-          className="p-2 focus:outline-none transition-transform duration-200 hover:scale-110"
-          aria-label="Menu"
-          aria-expanded={open}
-        >
-          <Image src={listIcon} alt="menu" width={25} height={24} />
-        </button>
-        {open && (
-          <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-botbot-darker ring-1 ring-gray-200 dark:ring-gray-700 shadow-xl rounded-lg px-3 py-3 z-50 flex flex-col gap-1">
-            {navButtons.map((btn, index) => (
+      <div
+        className={cn(
+          desktopNavClasses,
+          'rounded-xl transition-colors',
+          // While the ☰ menu is in edit mode, outlined to show they follow it
+          editingTabs &&
+            'outline-dashed outline-2 outline-offset-4 outline-purple-300 dark:outline-purple-500/60 bg-purple-50/60 dark:bg-purple-900/10'
+        )}
+      >
+        {favoriteEntries.length > 0 ? (
+          favoriteEntries.map((entry) => (
+            <motion.div
+              key={entry.key}
+              // Glide to the new place when the favourites are reordered
+              layout="position"
+              transition={TAB_LAYOUT_TRANSITION}
+              // The Extras panel opens under this tab when opened from it
+              data-extras-trigger={entry.kind === 'panel' ? 'header' : undefined}
+              className={cn(
+                'rounded-lg',
+                // The tab being dragged in the ☰ menu
+                entry.key === draggingTab && 'bg-purple-100 ring-2 ring-purple-300 dark:bg-purple-800/40 dark:ring-purple-500'
+              )}
+            >
               <NavButtonEnhanced
-                key={index}
-                name={btn.label}
-                icon={iconMap[btn.label] || btn.icon}
-                layout="mobile"
-                onClick={btn.action}
-                isActive={
-                  (btn.label === 'Dashboard' && pathname === '/dashboard') ||
-                  (btn.label === 'Fleet' && pathname === '/fleet') ||
-                  (btn.label === 'Home' && pathname === '/robot-home') ||
-                  (btn.label === 'My UI' && pathname === '/my-ui') ||
-                  (btn.label === 'User' && pathname === '/profile') ||
-                  (btn.label === 'Settings' && pathname === '/settings') ||
-                  (btn.label === 'Labs' && pathname === '/labs') ||
-                  (btn.label === 'AI' && pathname === '/ai') ||
-                  (btn.label === 'Maps' && pathname === '/maps') ||
-                  (btn.label === 'Soundboard' && pathname === '/soundboard') ||
-                  (btn.label === 'Health' && pathname === '/health')
-                }
+                name={entry.action.label}
+                icon={entry.icon || entry.action.icon}
+                onClick={() => activate(entry, 'header')}
+                size={entry.action.iconDefaultSize || 20}
+                isActive={isActive(entry)}
               />
-            ))}
+            </motion.div>
+          ))
+        ) : (
+          // Same height as a tab, so the header (and the pages sized from it)
+          // doesn't shrink
+          <div className="h-14 flex items-center px-3 text-xs text-gray-400 dark:text-gray-500">
+            {t('nav', 'favoritesEmpty')}
           </div>
         )}
+      </div>
+
+      {/* Mobile Version: Control Center sheet */}
+      <div className={mobileNavClasses}>
+        <MobileControlCenter navButtons={entries} isActive={isActive} />
       </div>
 
       <JoysticksWrapper enabled={joystickEnabled} />

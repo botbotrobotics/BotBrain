@@ -1,18 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRobotConnection } from '@/contexts/RobotConnectionContext';
 import { BatteryState } from '@/interfaces/ros/BatteryState';
-import { ROSTopicFactory } from '@/utils/ros/topics-and-services';
 
 const DEFAULT_BATTERY_STATE: BatteryState = {
   header: {
     frame_id: '',
     seq: 0,
-    stamp: {
-      nanosec: 0,
-      sec: 0,
-    },
+    stamp: { nanosec: 0, sec: 0 },
   },
   voltage: 0,
   current: 0,
@@ -33,53 +29,31 @@ const DEFAULT_BATTERY_STATE: BatteryState = {
 export default function useRobotBatteryState(
   _useDummy: boolean = false
 ): BatteryState {
-  const { connection } = useRobotConnection();
-  const batteryTopicRef = useRef<any>(null);
-  const connectionTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const [batteryState, setBatteryState] = useState<BatteryState>(DEFAULT_BATTERY_STATE);
+  const { connection, topicManager } = useRobotConnection();
 
-  // Clean up function for real subscriptions
-  const cleanupSubscriptions = useCallback(() => {
-    if (batteryTopicRef.current) {
-      batteryTopicRef.current.unsubscribe();
-      batteryTopicRef.current = null;
-    }
+  const [batteryState, setBatteryState] = useState<BatteryState>(() => {
+    if (!topicManager) return DEFAULT_BATTERY_STATE;
+    return topicManager.getLastMessage<BatteryState>('battery') ?? DEFAULT_BATTERY_STATE;
+  });
 
-    if (connectionTimerRef.current) {
-      clearTimeout(connectionTimerRef.current);
-      connectionTimerRef.current = null;
-    }
+  const handleBattery = useCallback((msg: BatteryState) => {
+    setBatteryState(msg);
   }, []);
 
   useEffect(() => {
-    cleanupSubscriptions();
-
-    if (connection.ros && connection.online) {
-      // Wait for stable connection before subscribing
-      connectionTimerRef.current = setTimeout(() => {
-        if (connection.ros) {
-          const topicFactory = new ROSTopicFactory(connection.ros, _useDummy);
-          const batteryStateTopic =
-            topicFactory.createAndSubscribeTopic<BatteryState>(
-              'battery',
-              (msg) => {
-                // Update state - React will handle re-renders
-                setBatteryState(msg);
-              }
-            );
-
-          batteryTopicRef.current = batteryStateTopic;
-        }
-      }, 1000);
-    } else {
-      // Reset to default when disconnected
+    if (!connection.online || !topicManager) {
       setBatteryState(DEFAULT_BATTERY_STATE);
+      return;
     }
 
-    return () => {
-      cleanupSubscriptions();
-    };
-  }, [connection.ros, connection.online, _useDummy, cleanupSubscriptions]);
+    const unsubscribe = topicManager.subscribe<BatteryState>(
+      'battery',
+      handleBattery,
+      { persistent: true }
+    );
+
+    return unsubscribe;
+  }, [connection.online, topicManager, _useDummy, handleBattery]);
 
   return batteryState;
 }

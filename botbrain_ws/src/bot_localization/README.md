@@ -1,21 +1,93 @@
 <p align="center">
   <a href="https://botbot.bot" target="_blank">
-    <img src="https://cdn.prod.website-files.com/672ed723fbdc1589fa127239/672ed83e9ab7d55f18a3c43f_BotBot%20Purple%20Logo%20(2)-p-500.png" alt="BotBot" width="180">
+    <img src="../../../docs/images/brand/botbrain_logo.png" alt="BotBot" width="250">
   </a>
 </p>
 
-# bot_localization - Visual SLAM & Localization System
+<h1 align="center"><img src="../../../docs/images/features/navigation.png" alt="" width="48" align="absmiddle"> bot_localization</h1>
 
-Visual SLAM and localization package for autonomous robot navigation. This package provides RTAB-Map based visual SLAM using single or dual Intel RealSense cameras, or Lidar for robust robot localization, mapping, and autonomous navigation support.
+<p align="center"><b>Visual SLAM & Localization System</b></p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/ROS2-Humble-blue?logo=ros" alt="ROS 2 Humble">
+  <img src="https://img.shields.io/badge/C%2B%2B-00599C?logo=cplusplus&logoColor=white" alt="C++">
+  <img src="https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/Software-AGPL--3.0-blue" alt="AGPL-3.0">
+</p>
+
+Visual SLAM and localization package for autonomous robot navigation. It provides RTAB-Map based localization using one or two Intel RealSense cameras, or 3D LiDAR (G1), together with a lightweight C++ image-compression node and a lifecycle manager that switches between mapping and localization modes and manages map databases.
 
 ## Purpose
 
-The `bot_localization` package serves as the core localization system for the BotBrain robot platform. It manages:
-- Visual SLAM (Simultaneous Localization and Mapping) using RTAB-Map
-- Single/Dual RealSense camera or Lidar integration
-- Map building and localization modes
-- Transform chain management (map → odom → base_link)
+The `bot_localization` package is the core localization system for the BotBrain platform. It manages:
+
+- Visual SLAM (Simultaneous Localization and Mapping) with RTAB-Map
+- Single/dual RealSense cameras or 3D LiDAR (G1) input
+- Mapping and localization mode switching, plus map database management
+- The `map → odom → base_link` transform chain
 - 2D occupancy grid generation for navigation
+- Ownership of the `/map` topic — serving a saved map during localization, relaying rtabmap's live grid while mapping, and saving edited maps back to disk
+- JPEG compression of camera streams for bandwidth-efficient streaming
+
+> ℹ️ **Note**
+>
+> All nodes run in the **root namespace** (no `robot_name`/`prefix`). Topics, services and TF frames are published without a namespace prefix.
+
+## System Architecture
+
+### Localization Pipeline
+
+1. **Sensor data**: RealSense camera(s) provide RGB-D, or the LiDAR provides a point cloud (G1)
+2. **Synchronization**: for dual cameras, `rgbd_sync` synchronizes each RGB-D pair
+3. **SLAM processing**: RTAB-Map processes visual features (or LiDAR scans) against the loaded map
+4. **Pose estimation**: the robot pose is estimated in the `map` frame
+5. **Transform publishing**: RTAB-Map publishes `map → odom`; `map_odom_node` republishes the `map → base_link` pose as a `PoseStamped`
+
+### Coordinate Frames
+
+- **map** — global map frame
+- **odom** — odometry frame
+- **base_link** — robot base frame
+- **front_camera_link / back_camera_link** — camera frames (camera-based robots)
+
+### Data Flow
+
+```
+RealSense / LiDAR → (rgbd_sync) → RTAB-Map → pose estimation → map→odom TF + map_odom pose
+```
+
+### Who publishes `/map`
+
+Navigation and the dashboard both expect a single, latched `/map`. Which node
+provides it depends on what the robot is doing, and `rtab_manager` does the
+switching:
+
+| Mode | `/map` comes from | What happens to the other |
+|---|---|---|
+| **Localization** | nav2 `map_server`, serving the saved `<stem>.pgm` / `<stem>.yaml` | rtabmap keeps its own grid on `/rtabmap/map` |
+| **Mapping** | `MapRelay`, republishing `/rtabmap/map` onto `/map` | `map_server` is deactivated so there is only ever one publisher |
+
+RTAB-Map no longer publishes `/map` itself — all three `rtabmap_*.launch.py`
+files remap `map` → `/rtabmap/map`, which is what frees `/map` for the static
+server. The relay republishes with `TRANSIENT_LOCAL` durability so a dashboard
+that connects mid-session still receives the last grid.
+
+Two seconds after activation a one-shot timer picks the right source for the
+current mode. If no `.pgm`/`.yaml` exists yet — a fresh robot that has never
+saved a map — it falls back to the relay and logs a warning, so `/map` is never
+simply absent. Calling `generate_local_map` (or saving a database) produces the
+missing files.
+
+Maps are kept **flat**: `maps/<stem>.db` sits next to `maps/<stem>.yaml` and
+`maps/<stem>.pgm`.
+
+**Editing a map from the dashboard** uses this same machinery: the browser learns
+the active map from `get_current_database` (`map_server`'s `yaml_filename` is only
+set at boot and is used just to find the `maps/` folder), refuses to save if the
+active map changed since it was loaded on screen, publishes the edited grid on `/edited_map`, calls `map_saver/save_map` to
+write it over those files, then `map_server/load_map` to serve the result
+immediately. A rolling `<stem>_backup.pgm`/`.yaml` is written before each
+overwrite.
 
 ## Package Files
 
@@ -25,324 +97,367 @@ The `bot_localization` package serves as the core localization system for the Bo
 
 #### `launch/localization.launch.py`
 
-Main localization system launcher that orchestrates all SLAM and perception components.
+Main entry point that brings up the complete localization system. It includes the following sub-launch files **in order**:
 
-**Description**: Master launch file that brings up the complete vision-based localization system. This file is the entry point for all localization functionality and includes multiple sub-launch files.
+1. **realsense.launch.py** — camera drivers, depth-to-laserscan, and compression
+2. **rtabmap.launch.py** — RTAB-Map SLAM (selects the right configuration)
+3. **rtab_manager.launch.py** — RTAB-Map lifecycle/database manager, plus the nav2 `map_server` and `map_saver` that back `/map`
+4. **map_odom.launch.py** — map-to-base_link pose publisher
 
-**What Gets Launched**:
+**Arguments**: none — configuration is read from the workspace `robot_config.yaml`.
 
-This launch file includes the following sub-launch files in sequence:
-
-1. **realsense.launch.py**: Camera drivers and depth processing
-2. **rtabmap.launch.py**: RTAB-Map SLAM system
-3. **rtab_manager.launch.py**: RTAB-Map services management
-4. **map_odom.launch.py**: Map-to-odometry transform publisher
-
-**Launch Arguments**:
-
-None - Configuration read from workspace `robot_config.yaml` and `{robot_model}_pkg/config/camera_config.yaml`
-
-**Usage**:
 ```bash
-# Launch complete localization system
 ros2 launch bot_localization localization.launch.py
-
 ```
 
 ---
 
 #### `launch/realsense.launch.py`
 
-Intel RealSense camera drivers and depth-to-laser conversion launcher.
+Dynamically launches the Intel RealSense camera stack based on the serials in `robot_config.yaml`.
 
-**Description**: Dynamically configures and launches Intel RealSense camera nodes based on camera configuration. Creates camera drivers, static TF publishers, and depth-to-laserscan converters for obstacle detection.
+**What gets launched** (a side is launched only if its serial is present under `camera_serial_number`):
 
-**What Gets Launched**:
+- **RealSense camera** (`LifecycleNode`, executable `realsense2_camera_node`) — node names `front_camera` / `back_camera`. The model (D435, D455, …) is auto-detected from the connected device; no model is configured.
+- **Depth-to-laserscan** (`depthimage_to_laserscan_node`) — `depthimage_to_laserscan_front` / `depthimage_to_laserscan_back`, converts depth to a 2D `LaserScan`
 
-The launch file reads `{robot_model}_pkg/config/camera_config.yaml` and launches:
+**Plus one compression node**:
 
-**For each configured camera (front/back)**:
-- **RealSense camera node** (LifecycleNode): `realsense2_camera_node`
-- **Static TF publisher**: Publishes camera-to-base transform
-  - Based on `tf` parameters in camera_config.yaml (x, y, z, roll, pitch, yaw)
-- **depth_to_laserscan node**: Converts depth image to 2D laser scan
+- **realsense_compressed_node** (`LifecycleNode`, C++ executable `compressed_realsense_node`) — JPEG-compresses the color streams (see C++ source below)
 
-**Additional nodes**:
-- **realsense_compressed_node** (LifecycleNode): Compresses RealSense topics for bandwidth optimization
+All nodes run with an empty namespace. Camera **TFs are not published here** — they are fixed joints in each robot's description (`{robot_model}_pkg` xacro/urdf) and published by `robot_state_publisher`.
 
-**Configuration Source**:
-
-- Robot namespace from `robot_config.yaml`
-- Camera configuration from `{robot_model}_pkg/config/camera_config.yaml`
-  - Camera types (d435i, d455, etc.)
-  - Serial numbers for device identification
-  - TF transforms (position and orientation)
-
-**Example Configuration**:
+**Serials come from `robot_config.yaml`**:
 
 ```yaml
-camera_configuration:
-  front:
-    type: "d435i"
-    serial_number: "123456789"
-    parent_frame: "botbrain_base"
-    child_frame: "front_camera_link"
-    tf: {x: 0.08, y: 0.0175, z: 0.043, roll: 0, pitch: 0, yaw: 0}
-  back:
-    type: "d435i"
-    serial_number: "987654321"
-    parent_frame: "botbrain_base"
-    child_frame: "back_camera_link"
-    tf: {x: -0.08, y: -0.0175, z: 0.043, roll: 0, pitch: 0, yaw: 3.14159}
+robot_configuration:
+  camera_serial_number:
+    front: '123456789012'   # '' = no front camera
+    back: '210987654321'    # '' = no rear camera
 ```
-
----
-
-#### `launch/map_odom.launch.py`
-
-Map-to-base_link pose publisher for localization monitoring.
-
-**Description**: Launches a lifecycle node that reads the TF transform from map to base_link and publishes it as a PoseStamped message on a topic.
-
-**What Gets Launched**:
-
-- **map_odom_node** (LifecycleNode): `map_odom.py`
-  - Reads TF transform from `map` to `base_link` at 10Hz
-  - Publishes the transform as a PoseStamped message on `titan/map_odom` topic
-  - Useful for monitoring robot position in the map frame
-
-**Parameters**:
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `prefix` | string | Namespace prefix for TF frames (e.g., "tita/") |
-
-**Topics Published**:
-
-- `map_odom` (PoseStamped): Robot pose in map frame (position and orientation)
-
-**Note**: This node does NOT publish TF transforms. It only publishes pose messages by reading existing TF data from RTAB-Map.
 
 ---
 
 #### `launch/rtabmap.launch.py`
 
-Dynamic RTAB-Map launcher that selects appropriate SLAM configuration.
+Selector launch file that includes the correct RTAB-Map configuration based on the robot/sensors.
 
-**Description**: Intelligent launcher that reads camera/sensor configuration and includes the correct RTAB-Map launch file based on robot model and available sensors.
+**Selection logic** (read from `robot_config.yaml`):
 
-**Selection Logic**:
+1. **`robot_model == "g1"`** → includes `rtabmap_lidar.launch.py` (3D LiDAR SLAM)
+2. **1 camera** (front or back) → includes `rtabmap_single_camera.launch.py`
+3. **2 cameras** (front and back) → includes `rtabmap_double_camera.launch.py`
 
-The launch file determines which RTAB-Map configuration to use:
+It also reads `default_map` from `robot_config.yaml` and builds the database path:
+`{workspace}/src/{robot_model}_pkg/maps/{default_map}`. If that file no longer exists
+(the default map was deleted), it falls back to `dummy.db`, the empty placeholder
+rtabmap creates on the first boot.
 
-1. **If robot_model == "g1"**:
-   - Includes `rtabmap_lidar.launch.py`
-   - LiDAR-based SLAM for G1 humanoid robot
+---
 
-2. **If robot has cameras**:
-   - **0 cameras**: No RTAB-Map launched
-   - **1 camera** (front OR back): Includes `rtabmap_single_camera.launch.py`
-   - **2 cameras** (front AND back): Includes `rtabmap_double_camera.launch.py`
+#### `launch/rtabmap_single_camera.launch.py`
 
-**Configuration Source**:
+RTAB-Map (`rtabmap_slam/rtabmap`, node `rtabmap`) configured for a single RGB-D camera.
 
-- Reads `robot_config.yaml` for `robot_model` and `robot_name`
-- Reads `{robot_model}_pkg/config/camera_config.yaml` to count cameras
-- Counts cameras based on `type` field presence in `front` and `back` sections
+- **Subscribes** (via remap): `front_camera/color/image_raw`, `front_camera/aligned_depth_to_color/image_raw`, `front_camera/color/camera_info`, `odom`
+- **Publishes** (via remap): its occupancy grid on `/rtabmap/map`, not `/map` — see [Who publishes `/map`](#who-publishes-map)
+- **Key params**: `subscribe_depth: True`, `subscribe_rgb: True`, `approx_sync: True`, localization mode (`Mem/IncrementalMemory: False`, `Mem/InitWMWithAllNodes: True`)
+- **Frames**: `frame_id: base_link`, `map_frame_id: map`, `odom_frame_id: odom`
 
-**Included Launch Files**:
+---
 
-**rtabmap_single_camera.launch.py**:
-- RTAB-Map configured for single RGB-D camera
-- Direct subscription to camera topics (no sync required)
-- Topics: `front_camera/color/image_raw`, `front_camera/aligned_depth_to_color/image_raw`
+#### `launch/rtabmap_double_camera.launch.py`
 
-**rtabmap_double_camera.launch.py**:
-- RTAB-Map configured for dual RGB-D cameras
-- Includes two `rgbd_sync` nodes for front and back cameras
-- RTAB-Map subscribes to synchronized `rgbd_image0` and `rgbd_image1`
-- Parameters: `rgbd_cameras: 2`, `subscribe_rgbd: True`
+RTAB-Map configured for two RGB-D cameras, with two `rtabmap_sync/rgbd_sync` nodes.
 
-**rtabmap_lidar.launch.py** (G1 robot only):
-- RTAB-Map configured for 3D LiDAR SLAM
-- Includes `lidar_deskewing` node for motion compensation
-- ICP-based registration with point-to-plane matching
-- Subscribes to `/{namespace}/pointcloud` topic
+- **rgbd_sync_front** → publishes `rgbd_image0` (+ `rgbd_image/compressed0`)
+- **rgbd_sync_back** → publishes `rgbd_image1` (+ `rgbd_image/compressed1`)
+- **rtabmap**: `rgbd_cameras: 2`, `subscribe_rgbd: True`; subscribes `rgbd_image0`, `rgbd_image1`, `odom`; publishes its grid on `/rtabmap/map` (remapped)
+- **Frames**: `base_link` / `map` / `odom`
 
-**RTAB-Map Common Configuration**:
+---
 
-All RTAB-Map variants share these settings:
+#### `launch/rtabmap_lidar.launch.py` (G1 only)
 
-**Localization Mode** (not mapping):
-- `Mem/IncrementalMemory: False`: Localization only, no new map creation
-- `Mem/InitWMWithAllNodes: True`: Load full map into memory
-- `database_path`: `{robot_model}_pkg/maps/rtabmap.db`
-- `delete_db_on_start: False`: Preserve existing map
+RTAB-Map configured for 3D LiDAR SLAM.
 
-**2D SLAM Parameters** (camera-based):
-- `Reg/Force3DoF: true`: Constrain to ground plane (x, y, yaw)
-- `Grid/3D: false`: Generate 2D occupancy grid
-- `Grid/RangeMax: 3.0m`: Maximum obstacle detection range
-- `Grid/CellSize: 0.10m`: 10cm grid resolution
-- `Grid/MaxGroundHeight: 0.05m`: Ground plane tolerance
-- `Grid/MaxObstacleHeight: 0.8m`: Maximum obstacle height
-
-**Frame Configuration**:
-- `frame_id`: `{prefix}base_link`
-- `map_frame_id`: `{prefix}map`
-- `odom_frame_id`: `{prefix}odom`
+- **lidar_deskewing** (`rtabmap_util/lidar_deskewing`): `/pointcloud` → `/pointcloud/deskewed` (motion compensation, `fixed_frame_id: odom`)
+- **rtabmap**: `subscribe_scan_cloud: True` (RGB/depth disabled); subscribes `scan_cloud` → `/pointcloud/deskewed`, `odom` → `/odom`, `imu` → `/imu/data`; publishes its grid on `/rtabmap/map` (remapped)
+- **Key params**: ICP registration (`Icp/VoxelSize: 0.1`, `Icp/Strategy: 1`), localization mode
 
 ---
 
 #### `launch/rtab_manager.launch.py`
 
-RTAB-Map lifecycle state manager for mapping/localization mode control.
+Launches the RTAB-Map lifecycle/database manager **and the two nav2 nodes that own the static map**.
 
-**Description**: Launches a lifecycle node that provides services to manage RTAB-Map operation modes and database state.
+- **rtab_manager** (`LifecycleNode`, executable `rtab_manager.py`)
+  - **Parameters passed**: `robot_model` and `serial_number` — both read from `robot_config.yaml`
+- **map_saver** (`LifecycleNode`, `nav2_map_server/map_saver_server`) — **autostarted**. Exposes `map_saver/save_map` so any `OccupancyGrid` can be written out as `.pgm` + `.yaml`: rtabmap's grid (`generate_local_map`) or the grid the dashboard's map editor publishes.
+  - `save_map_timeout: 10.0`, `free_thresh_default: 0.1`, `occupied_thresh_default: 0.65`, `map_subscribe_transient_local: True` (every grid it reads is latched, so this one is required)
+- **map_server** (`LifecycleNode`, `nav2_map_server/map_server`) — **deliberately not autostarted**, and deliberately absent from `bot_state_machine`'s `config/navigation.json`. `rtab_manager` owns its lifecycle: it activates it for localization and deactivates it while mapping. See [Who publishes `/map`](#who-publishes-map).
+  - `yaml_filename` (derived from `default_map`), `topic_name: 'map'`, `frame_id: 'map'`
 
-**What Gets Launched**:
+> ℹ️ **Note**
+>
+> `free_thresh` is `0.1` rather than nav2's usual default on purpose. Unknown cells are stored as grey 205, an occupancy ratio of ~0.196; a `free_thresh` at or above that makes every unknown cell reload as **free**, and the planner would happily route through never-seen space.
 
-- **rtab_manager** (LifecycleNode): `rtab_manager.py`
-  - Manages RTAB-Map lifecycle transitions
-  - Provides services to reset map, switch modes, save/load databases
-  - Monitors RTAB-Map node health
+---
 
-**Parameters**:
+#### `launch/map_odom.launch.py`
 
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `robot_model` | string | Robot model name for database path resolution |
+Launches the pose publisher.
 
-**Services Provided**:
-
-Services for controlling RTAB-Map operation (implementation-dependent):
-- Reset database
-- Switch between mapping and localization modes
-- Save/load map databases
-- Trigger map optimization
+- **map_odom_node** (`LifecycleNode`, executable `map_odom.py`) — reads the `map → base_link` TF and republishes it as a `PoseStamped` on `map_odom` at 10 Hz. It does **not** publish any TF.
 
 ### Scripts
 
+#### `scripts/rtab_manager.py`
+
+Lifecycle node that controls RTAB-Map operation modes, manages map databases, and
+decides which node publishes `/map`.
+
+Besides its own services it acts as a client of `map_saver` and `map_server`
+(`save_map`, `load_map`, `get_state`/`change_state`, `set_parameters`), and it
+publishes `/map` directly through `MapRelay` while mapping.
+
+**Services** (all from `bot_custom_interfaces`, except where noted):
+
+| Service | Type | Purpose |
+|---|---|---|
+| `set_localization` | `SetLocalization` | Switch RTAB-Map to localization mode |
+| `set_mapping` | `SetMapping` | Switch to mapping mode (optionally clear the DB) |
+| `save_database` | `SaveDatabase` | Save the current map database |
+| `load_database` | `LoadDB` | Load a map database (optionally clear) |
+| `list_db_files` | `ListDbFiles` | List available `.db` files (except the `dummy.db` placeholder) |
+| `delete_database` | `DeleteDB` | Delete a database file |
+| `set_default_map` | `SetDefaultMap` | Set the default map in `robot_config.yaml` |
+| `get_current_database` | `std_srvs/Trigger` | Report the currently loaded database |
+| `analyze_map` | `AnalyzeMap` | Inspect a `.db` without loading it; returns a JSON report |
+| `generate_local_map` | `std_srvs/Trigger` | Write rtabmap's current grid out as `<stem>.pgm` + `<stem>.yaml` |
+| `update_map_server` | `std_srvs/Trigger` | Reload `<stem>.yaml` into `map_server` so `/map` serves what is on disk. Refused while mapping |
+
+**Parameters**:
+
+| Parameter | Default | Description |
+|---|---|---|
+| `robot_model` | `""` | Robot model (used to resolve the maps directory) |
+| `serial_number` | `""` | Robot serial number; resolved into `brain_id` (see below) |
+| `service_timeout_sec` | `60.0` | Timeout when calling RTAB-Map services |
+| `map_topic` | `/map` | Topic the static map / relay publishes on |
+| `rtabmap_map_topic` | `/rtabmap/map` | Topic the relay reads rtabmap's grid from |
+
+**`brain_id` / `serial_number`**: on configure, the node resolves `brain_id` from the `serial_number` parameter, falling back to `'unknown'` when no serial is set:
+
+```python
+serial_number = self.get_parameter('serial_number').value or ''
+self.brain_id = serial_number if serial_number else 'unknown'
+```
+
+> ℹ️ **Note**
+>
+> In the open-source version `brain_id` is only resolved and logged. There is **no connection to any sync script** — map synchronization with a cloud backend stays outside the open-source edition. Map *editing*, on the other hand, is fully local: it happens over ROS services against `map_server`/`map_saver` and never leaves the robot.
+
+#### `scripts/utils/`
+
+Helper modules imported by `rtab_manager.py` (installed to `lib/bot_localization`, imported as `from utils.<module> import ...`). They keep the map plumbing out of the node itself:
+
+- **`map_server_control.py`** — `MapServerController`, which drives the nav2 `map_server` lifecycle from `rtab_manager`: `activate_with_map()`, `deactivate()`, `load_map()`, `set_yaml()`. It never runs a *cleanup* transition, only ACTIVE ↔ INACTIVE — cleanup would discard `yaml_filename` and force a full reconfigure on every return to localization.
+- **`map_relay.py`** — `MapRelay`, a `/rtabmap/map` → `/map` republisher with `TRANSIENT_LOCAL` durability, used while mapping.
+- **`map_analysis.py`** — read-only inspection of an RTAB-Map `.db` behind the `analyze_map` service. Reports node and session counts, links broken down by type, loop closures and the loop-closure ratio, trajectory length and extent, and a heuristic quality score with the reasons behind it — useful for telling a map that will relocalize from one that merely looks complete.
+
 #### `scripts/map_odom.py`
-Lifecycle node that manages map-to-odom transform publishing:
 
-**Functionality:**
-- Listens to RTAB-Map pose estimates
-- Computes map → odom transform from map → base_link
-- Publishes transform at 20Hz for smooth navigation
-- Handles lifecycle transitions (configure/activate/deactivate)
+Lifecycle node (`map_odom_node`) that listens to the `map → base_link` transform and publishes it as a `geometry_msgs/PoseStamped` on `map_odom` at 10 Hz. Useful for monitoring the robot's pose in the map frame. It does not publish TF.
 
-**Topics:**
-- Subscribes: `/{namespace}/rtabmap/localization_pose` (PoseStamped)
-- Publishes: `/tf` (TFMessage) - map → odom transform
+### C++ Source
+
+#### `src/compressed_realsense.cpp`, `src/compressed_realsense_node.cpp`, `include/bot_localization/compressed_realsense.hpp`
+
+The RealSense compression node was **rewritten from Python to C++** for performance. It is a `LifecycleNode` (executable `compressed_realsense_node`, node name `realsense_compressed_node`) that JPEG-compresses the color streams.
+
+- **Subscribes**: `front_camera/color/image_raw`, `/back_camera/color/image_raw` (`sensor_msgs/Image`)
+- **Publishes**: `compressed_camera`, `compressed_back_camera` (`sensor_msgs/CompressedImage`)
+- **Parameter**: `jpeg_quality` (int, default `20`, clamped to `[0, 100]`)
 
 ## Configuration
 
-The package reads from workspace-level `robot_config.yaml`:
+The package reads the workspace-level `robot_config.yaml`:
 
 ```yaml
 robot_configuration:
-  robot_name: "my_robot"                    # Namespace for all topics
-  robot_model: "go2"                        # Robot model
-  d435i_serial_number: ""       # Rear camera serial
-  d455_serial_number: ""        # Front camera serial
+  robot_model: "go2"        # Robot model (selects the *_pkg and SLAM config)
+  serial_number: ""         # Robot serial → brain_id (fallback "unknown" when empty)
+  default_map: "dummy.db"   # Map database file under {robot_model}_pkg/maps/
+  camera_serial_number:     # RealSense serials ('' = no camera on that side)
+    front: '123456789012'
+    back: '210987654321'
 ```
 
+Camera **serials** come from `camera_serial_number` in `robot_config.yaml` (a camera is launched only if its serial is present). Camera **mounting TFs** are fixed joints in each robot's description (`{robot_model}_pkg` xacro/urdf), published by `robot_state_publisher`.
 
 ## Topics
 
 ### Published
-- `/{namespace}/rtabmap/grid_map` (OccupancyGrid) - 2D map for navigation
-- `/{namespace}/rtabmap/cloud_map` (PointCloud2) - 3D point cloud map
-- `/{namespace}/rtabmap/localization_pose` (PoseStamped) - Robot pose in map
-- `/{namespace}/rtabmap/mapData` (MapData) - SLAM map data
-- `/tf` (TFMessage) - map → odom transform
+- `/map` (`OccupancyGrid`, latched) — the map navigation and the dashboard consume. Served by `map_server` during localization, by `MapRelay` during mapping
+- `/rtabmap/map` (`OccupancyGrid`) — rtabmap's own live grid (remapped away from `/map`)
+- `map_odom` (`PoseStamped`) — robot pose in the map frame (`map_odom_node`)
+- `compressed_camera` / `compressed_back_camera` (`CompressedImage`) — JPEG color streams
+- `rgbd_image0` / `rgbd_image1` (+ `rgbd_image/compressed0|1`) — synchronized RGB-D (dual camera)
+- Other RTAB-Map outputs such as `rtabmap/cloud_map` (`PointCloud2`), `rtabmap/localization_pose` (`PoseStamped`), `rtabmap/mapData` (`MapData`)
+- `/tf` — `map → odom` transform (published by RTAB-Map)
 
 ### Subscribed
-- `/{namespace}/d455/color/image_raw` (Image) - Front camera RGB
-- `/{namespace}/d455/depth/image_rect_raw` (Image) - Front depth
-- `/{namespace}/d435i/color/image_raw` (Image) - Rear camera RGB
-- `/{namespace}/d435i/depth/image_rect_raw` (Image) - Rear depth
-- `/{namespace}/d435i/imu` (Imu) - IMU data from D435i
+- `/edited_map` (`OccupancyGrid`) — read by `map_saver` when the dashboard saves an edited map
+- `front_camera/color/image_raw`, `front_camera/aligned_depth_to_color/image_raw`, `front_camera/color/camera_info`
+- `back_camera/...` (dual camera)
+- `odom`, `imu/data`
+- `/pointcloud` (LiDAR / G1)
 
-## Services
+## Interfaces (`bot_custom_interfaces`)
 
-### RTAB-Map Services
-- `/{namespace}/rtabmap/reset_session` - Start new mapping session
-- `/{namespace}/rtabmap/save_map` - Save current map to database
-- `/{namespace}/rtabmap/load_map` - Load map from database
-- `/{namespace}/rtabmap/pause` - Pause SLAM processing
-- `/{namespace}/rtabmap/resume` - Resume SLAM processing
+The localization services live in the shared `bot_custom_interfaces` package, under `srv/localization_srv/`.
 
-### Custom Services (via bot_custom_interfaces)
-- `/{namespace}/start_mapping` - Start mapping mode (creates new map)
-- `/{namespace}/stop_mapping` - Stop mapping and save database
+| Service | Request | Response |
+|---|---|---|
+| `SetLocalization` | _(empty)_ | `bool success`, `string message` |
+| `SetMapping` | `string database_path`, `bool clear_db` | `bool success`, `string message` |
+| `SaveDatabase` | _(empty)_ | `bool success`, `string message` |
+| `LoadDB` | `string database_path`, `bool clear_db` | `bool success`, `string message` |
+| `ListDbFiles` | _(empty)_ | `bool success`, `string message`, `string[] db_files` |
+| `DeleteDB` | `string database_path` | `bool success`, `string message` |
+| `SetDefaultMap` | `string map_name` | `bool success`, `string message` |
+| `AnalyzeMap` | `string database_path` | `bool success`, `string message`, `string data` (JSON report) |
 
-## Mapping Workflow
+## Mapping & Localization Workflow
 
-### Creating a New Map
+### Create a new map
 
-1. **Start Mapping Session**:
 ```bash
 ros2 launch bot_localization localization.launch.py
-ros2 service call /{namespace}/start_mapping bot_custom_interfaces/srv/StartMapping
+
+# Enter mapping mode on a new database (a missing file is created; clear_db=true starts it empty)
+ros2 service call /set_mapping bot_custom_interfaces/srv/SetMapping "{database_path: 'new_map.db', clear_db: true}"
+
+# ... drive the robot through the environment ...
+
+# Save and switch back to localization
+ros2 service call /save_database bot_custom_interfaces/srv/SaveDatabase "{}"
+ros2 service call /set_localization bot_custom_interfaces/srv/SetLocalization "{}"
 ```
 
-2. **Drive Robot**: Teleoperate robot through environment
-   - Cover all areas to be mapped
-   - Ensure good lighting and visual features
-   - Move slowly for better feature tracking
+`save_database` writes three files, not one: the `.db` RTAB-Map localizes
+against, plus the `<stem>.pgm` / `<stem>.yaml` pair that `map_server` serves on
+`/map`. It also hands `/map` back from the relay to `map_server`.
 
-3. **Save Map**:
+### Resume mapping on an existing map
+
 ```bash
-ros2 service call /{namespace}/stop_mapping bot_custom_interfaces/srv/StopMapping
+# clear_db false: keep everything already in the database and add to it
+ros2 service call /set_mapping bot_custom_interfaces/srv/SetMapping \
+  "{database_path: 'office.db', clear_db: false}"
 ```
 
-4. **Database Saved**: Map database saved to configured path
+Asking for the database that is **already loaded** with `clear_db: false` skips
+the reload entirely. Reloading would reset `map → odom` and throw away the
+current localization, so the robot would start adding to the map from a pose it
+no longer knows.
 
-### Using Existing Map for Localization
+### Use an existing map for localization
 
-1. **Configure Launch File**: Set database path to existing map
-2. **Launch Localization**:
 ```bash
 ros2 launch bot_localization localization.launch.py
+# The node loads the default map and localizes automatically using visual/LiDAR features.
 ```
-3. **Initial Pose**: Robot may need initial pose hint if far from map origin
-4. **Automatic Localization**: RTAB-Map automatically localizes using visual features
 
+### Inspect a map before trusting it
+
+```bash
+ros2 service call /analyze_map bot_custom_interfaces/srv/AnalyzeMap \
+  "{database_path: 'office.db'}"
+```
+
+Returns a JSON report with node and link counts, loop closures and a quality
+score. A map with few loop closures tends to look fine and still fail to
+relocalize.
+
+## Building & Running
+
+```bash
+# Build the workspace package
+docker compose up builder_base
+
+# Run the localization stack
+docker compose up -d localization
+```
+
+## Contributing
+
+### Development Workflow
+
+1. **Create a feature branch** from `dev`:
+   ```bash
+   git checkout dev
+   git pull origin dev
+   git checkout -b feature/my_new_localization_feature
+   ```
+2. **Make changes** following ROS 2 best practices (proper lifecycle management, naming conventions, parameter declarations, camera/sensor compatibility).
+3. **Test in the Docker environment**:
+   ```bash
+   docker compose up builder_base
+   docker compose up -d localization
+   ```
+4. **Update documentation** (this README) when adding functionality.
+5. **Submit a pull request** to the `dev` branch.
 
 ## Directory Structure
 
 ```
-bot_localization/
-├── bot_localization/                          # Main package directory
-│   ├── bot_localization/                      # Python package
-│   │   └── __init__.py                       # Package initialization
-│   ├── launch/
-│   │   ├── localization.launch.py            # Main launcher (orchestrates all components)
-│   │   ├── realsense.launch.py               # Camera drivers and depth processing
-│   │   ├── map_odom.launch.py                # Pose publisher node
-│   │   ├── rtabmap.launch.py                 # Dynamic RTAB-Map launcher (selector)
-│   │   ├── rtabmap_single_camera.launch.py   # Single camera RTAB-Map configuration
-│   │   ├── rtabmap_double_camera.launch.py   # Dual camera RTAB-Map configuration
-│   │   ├── rtabmap_lidar.launch.py           # LiDAR RTAB-Map configuration (G1)
-│   │   └── rtab_manager.launch.py            # RTAB-Map lifecycle manager
-│   ├── scripts/
-│   │   ├── map_odom.py                       # Map-to-base_link pose publisher
-│   │   ├── rtab_manager.py                   # RTAB-Map manager node
-│   │   └── compressed_realsense.py           # RealSense compression node
-│   ├── CMakeLists.txt                        # Build configuration
-│   ├── package.xml                           # Package manifest
-│   └── README.md                             # This file
-├── bot_localization_interfaces/               # Custom service/message interfaces
-│   ├── srv/                                  # Service definitions
-│   ├── CMakeLists.txt                        # Interface build config
-│   └── package.xml                           # Interface package manifest
-└── README.md                                 # Top-level README
+bot_localization/                             # Localization package
+├── bot_localization/                         # Internal Python module
+│   └── __init__.py
+├── include/bot_localization/                 # Header files (C++)
+│   └── compressed_realsense.hpp              # RealSense image compressor header
+├── launch/                                   # Launch files
+│   ├── localization.launch.py                # Main localization system launch file
+│   ├── map_odom.launch.py                    # Map odometry publisher launch file
+│   ├── realsense.launch.py                   # Camera drivers and processing launch file
+│   ├── rtab_manager.launch.py                # RTAB-Map manager launch file
+│   ├── rtabmap_double_camera.launch.py       # RTAB-Map dual camera configuration
+│   ├── rtabmap_lidar.launch.py               # RTAB-Map LiDAR configuration
+│   ├── rtabmap_single_camera.launch.py       # RTAB-Map single camera configuration
+│   └── rtabmap.launch.py                     # Generic/selector RTAB-Map launch file
+├── scripts/                                  # Executables / Python nodes
+│   ├── map_odom.py                           # Pose transform publisher node
+│   ├── rtab_manager.py                       # RTAB-Map lifecycle manager node
+│   └── utils/                                # Helper modules (not nodes)
+│       ├── map_analysis.py                   # Read-only .db inspection (analyze_map)
+│       ├── map_relay.py                      # /rtabmap/map -> /map republisher
+│       └── map_server_control.py             # Drives the nav2 map_server lifecycle
+├── src/                                      # Source code (C++)
+│   ├── compressed_realsense_node.cpp         # Compression node executable wrapper
+│   └── compressed_realsense.cpp              # RealSense compressor implementation
+├── CMakeLists.txt                            # Package build configuration
+├── package.xml                               # Package manifest
+└── README.md                                 # This file
 ```
 
-<p align="center">Made with ❤️ in Brazil</p>
+> ℹ️ **Note**
+>
+> The service interfaces (`SetLocalization`, `SetMapping`, `LoadDB`, `SaveDatabase`, `ListDbFiles`, `DeleteDB`, `SetDefaultMap`, `AnalyzeMap`) live in the shared **`bot_custom_interfaces`** package (`srv/localization_srv/`), so `bot_custom_interfaces` must be built before `bot_localization`.
+>
+> This package also depends on **`nav2_map_server`** at runtime (`<exec_depend>`): `rtab_manager.launch.py` launches its `map_server` and `map_saver_server` executables. Install it with `rosdep`, or the launch will come up without a `/map`.
+
+---
+
+> ℹ️ **Note**
+>
+> This package requires Intel RealSense cameras (or a 3D LiDAR for the G1) and sufficient computational resources for real-time SLAM. Make sure the sensors are properly connected and calibrated before deployment.
+
+---
+
+<p align="center">Made with 💜 in Brazil</p>
 
 <p align="right">
-  <img src="https://cdn.prod.website-files.com/672ed723fbdc1589fa127239/67522c0342667cac3a16a994_Bot%20icon%20(1).png" alt="Bot icon" width="110">
+  <img src="../../../docs/images/brand/icon.png" width="110">
 </p>

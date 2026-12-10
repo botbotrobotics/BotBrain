@@ -2,6 +2,7 @@
 
 import toggleFullscreen from '@/utils/toggle-fullscreen';
 import { useHeader } from '../contexts/HeaderContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { MenuActionType, MenuActionTypeName } from '../types/RobotActionTypes';
 import { useSafeNavigation } from './useSafeNavigation';
 import { useEffect, useState } from 'react';
@@ -12,6 +13,7 @@ export default function useMenuActions(): Record<
 > {
   const header = useHeader();
   const { navigate } = useSafeNavigation();
+  const { t } = useLanguage();
   const [isDarkMode, setIsDarkMode] = useState(false);
 
   // Check for dark mode from DOM
@@ -39,112 +41,122 @@ export default function useMenuActions(): Record<
 
   return {
     expandContainer: {
-      label: 'Expandir Container',
+      label: t('nav', 'expandContainer'),
       icon: `${getDarkModeFolder()}expand`,
-      action: () => alert('Expandir Container'),
+      action: () => alert(t('nav', 'expandContainer')),
     },
     dashboard: {
-      label: 'Dashboard',
+      label: t('nav', 'dashboard'),
       icon: `${getDarkModeFolder()}home`,
       action: () => navigate('/dashboard'),
     },
     fleet: {
-      label: 'Fleet',
+      label: t('nav', 'fleet'),
       icon: `${getDarkModeFolder()}network`,
       action: () => navigate('/fleet'),
     },
     home: {
-      label: 'Cockpit',
+      label: t('nav', 'cockpit'),
       icon: `${getDarkModeFolder()}bot-home`,
       action: () => navigate('/cockpit'),
     },
     chart: {
-      label: 'Chart',
+      label: t('nav', 'chart'),
       icon: `${getDarkModeFolder()}chart`,
       action: () => navigate('/charts'),
     },
     chatMenu: {
-      label: 'Chat',
+      label: t('nav', 'chat'),
       icon: `${getDarkModeFolder()}chat`,
       action: () => header.setChatPopupOpen(!header.chatPopupOpen),
     },
     chatNew: {
-      label: 'Novo chat com o robô',
+      label: t('nav', 'newChat'),
       icon: `${getDarkModeFolder()}new-chat`,
-      action: () => alert('Novo chat com o robô'),
+      action: () => alert(t('nav', 'newChat')),
     },
     user: {
-      label: 'User',
+      label: t('nav', 'user'),
       icon: `${getDarkModeFolder()}user`,
       action: () => navigate('/profile'),
     },
     settings: {
-      label: 'Settings',
+      label: t('nav', 'settings'),
       icon: `${getDarkModeFolder()}settings`,
       action: () => navigate('/settings'),
     },
     help: {
-      label: 'Help',
+      label: t('nav', 'help'),
       icon: `${getDarkModeFolder()}circle-help`,
       action: () => navigate('/help'),
     },
     mapEdit: {
-      label: 'Map Edit',
+      label: t('nav', 'mapEdit'),
       icon: `${getDarkModeFolder()}map`,
       action: () => navigate('/map-edit'),
     },
     labs: {
-      label: 'Labs',
+      label: t('nav', 'labs'),
       icon: `${getDarkModeFolder()}flask`,
       action: () => navigate('/labs'),
     },
     extras: {
-      label: 'Extras',
+      label: t('nav', 'extras'),
       icon: header.extrasBarVisible ? `${getDarkModeFolder()}chevron-down` : `${getDarkModeFolder()}chevron-up`,
       action: () => header.setExtrasBarVisible(!header.extrasBarVisible),
     },
     dPad: {
-      label: 'D-Pad',
+      label: t('nav', 'dPad'),
       icon: `${getDarkModeFolder()}dpad`,
-      action: () => alert('D-Pad Menu'),
+      action: () => alert(t('nav', 'dPad')),
     },
     fullScreen: {
-      label: 'Full Screen',
+      label: t('nav', 'fullScreen'),
       icon: `${getDarkModeFolder()}expand`,
       action: () => {
         toggleFullscreen();
       },
     },
     menu: {
-      label: 'Menu',
+      label: t('nav', 'menu'),
       icon: `${getDarkModeFolder()}meatballs-menu`,
       iconDefaultSize: 15,
-      action: () => alert('Menu'),
+      action: () => alert(t('nav', 'menu')),
     },
     myUi: {
-      label: 'My UI',
+      label: t('nav', 'myUI'),
       icon: `${getDarkModeFolder()}layout`,
       action: () => navigate('/my-ui'),
     },
-    health: {
-      label: 'Health',
+    botbrain: {
+      label: t('nav', 'botbrain'),
       icon: `${getDarkModeFolder()}heart`,
-      action: () => navigate('/health'),
+      action: () => navigate('/botbrain'),
     },
     ai: {
-      label: 'AI',
+      label: t('nav', 'ai'),
       icon: `${getDarkModeFolder()}brain`,
       action: () => navigate('/ai'),
     },
     maps: {
-      label: 'Maps',
+      label: t('nav', 'maps'),
       icon: `${getDarkModeFolder()}map`,
       action: () => navigate('/maps'),
     },
-    soundboard: {
-      label: 'Soundboard',
-      icon: `${getDarkModeFolder()}sound`,
-      action: () => navigate('/soundboard'),
+    waypoints: {
+      label: t('nav', 'waypoints'),
+      icon: `${getDarkModeFolder()}navigation`,
+      action: () => navigate('/waypoints'),
+    },
+    flows: {
+      label: t('nav', 'flows'),
+      icon: `${getDarkModeFolder()}workflow`,
+      action: () => navigate('/flow'),
+    },
+    admin: {
+      label: t('nav', 'admin'),
+      icon: `${getDarkModeFolder()}shield`,
+      action: () => navigate('/admin'),
     },
   };
 }

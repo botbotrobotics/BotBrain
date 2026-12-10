@@ -3,33 +3,28 @@
 <package format="3">
   <name>g1_pkg</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
-  <maintainer email="wserrantola@botbot.bot">wenderson</maintainer>
-  <license>TODO: License declaration</license>
+  <description>Unitree G1 hardware interface and description for BotBrain</description>
+  <maintainer email="placeholder@example.invalid">BotBot</maintainer>
+  <license>AGPL-3.0-only</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 
   <depend>rclcpp</depend>
-  <depend>rclpy</depend>
   <depend>rclcpp_lifecycle</depend>
-  <depend>std_msgs</depend>  std_srvs
-  <depend>geometry_msgs</depend> 
-  <depend>std_srvs</depend> 
+  <depend>std_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>std_srvs</depend>
   <depend>nav_msgs</depend>
-  <build_depend>bot_custom_interfaces</build_depend>
+  <depend>sensor_msgs</depend>
+  <depend>tf2_ros</depend>
+  <depend>bot_custom_interfaces</depend>
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_lint_common</test_depend>
-  <test_depend>unitree_sdk2</test_depend>
-
-  <build_depend>rosidl_default_generators</build_depend>
-  <exec_depend>rosidl_default_runtime</exec_depend>
 
   <build_depend>unitree_sdk2</build_depend>
   <build_export_depend>unitree_sdk2</build_export_depend>
   <exec_depend>unitree_sdk2</exec_depend>
-
-  <member_of_group>rosidl_interface_packages</member_of_group>
 
   <export>
     <build_type>ament_cmake</build_type>

@@ -33,13 +33,6 @@ export default function AvatarUpload({ avatarUrl, userId, onAvatarUpdate }: Avat
       return;
     }
 
-    // Check authentication
-    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-    if (sessionError || !session) {
-      alert('You must be logged in to upload an avatar');
-      return;
-    }
-
     // Validate file type
     const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
     if (!validTypes.includes(file.type)) {

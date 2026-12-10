@@ -46,7 +46,7 @@
     </link>
 
     <joint name="$(arg prefix)interface_joint" type="fixed">
-        <origin rpy="0 0 0" xyz="0.038819 0 0.138615"/>
+        <origin rpy="0 0 0" xyz="0.06707 0 0.1320"/>
         <parent link="$(arg prefix)base_link"/>
         <child link="$(arg prefix)interface_link"/>
     </joint>
@@ -55,7 +55,7 @@
         <visual>
             <origin rpy="0 0 0" xyz="0 0 0"/>
             <geometry>
-                <mesh filename="package://go2_pkg/meshes/go2_interface.stl" scale="1 1 1"/>
+                <mesh filename="package://go2_pkg/meshes/go2_interface.obj" scale="0.01 0.01 0.01"/>
             </geometry>
             </visual>
         <!--<collision>
@@ -73,6 +73,35 @@
                 izz="${trunk_izz}"/>
         </inertial>-->
     </link>
+
+    <joint name="$(arg prefix)botbrain_joint" type="fixed">
+        <origin rpy="0 0 0" xyz="0 0 0"/>
+        <parent link="$(arg prefix)interface_link"/>
+        <child link="$(arg prefix)botbrain_case"/>
+    </joint>
+
+    <link name="$(arg prefix)botbrain_case">
+        <visual>
+            <origin rpy="0 0 0" xyz="0 0 0"/>
+            <geometry>
+                <mesh filename="package://go2_pkg/meshes/botbrain.obj" scale="0.01 0.01 0.01"/>
+            </geometry>
+        </visual>
+    </link>
+
+    <joint name="$(arg prefix)front_camera_joint" type="fixed">
+        <origin rpy="0 0 0" xyz="0.0758 0.0175 0.035"/>
+        <parent link="$(arg prefix)botbrain_case"/>
+        <child link="$(arg prefix)front_camera_link"/>
+    </joint>
+    <link name="$(arg prefix)front_camera_link"/>
+
+    <joint name="$(arg prefix)back_camera_joint" type="fixed">
+        <origin rpy="0 0 3.14159" xyz="-0.0758 -0.0175 0.035"/>
+        <parent link="$(arg prefix)botbrain_case"/>
+        <child link="$(arg prefix)back_camera_link"/>
+    </joint>
+    <link name="$(arg prefix)back_camera_link"/>
 
     <joint name="$(arg prefix)imu_joint" type="fixed">
         <parent link="$(arg prefix)trunk"/>

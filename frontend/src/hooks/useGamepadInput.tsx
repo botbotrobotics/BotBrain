@@ -125,8 +125,8 @@ export default function useGamepadInput({ onGamepadUpdate, onGamepadDisconnected
                 const actionName = buttonMappingsRef.current[index];
                 if (actionName && robotActions[actionName as keyof typeof robotActions]) {
                   const action = robotActions[actionName as keyof typeof robotActions];
-                  // Execute the mapped action
-                  action.action?.();
+                  // Execute the mapped action with its defaults.
+                  action.action?.({ callback: () => {} });
                 }
               }
             });
@@ -148,7 +148,7 @@ export default function useGamepadInput({ onGamepadUpdate, onGamepadDisconnected
             if (leftMapping !== 'none') {
               if (leftX !== 0 || leftY !== 0) {
                 // Update left stick state - match nipplejs format: (vector.y, -vector.x)
-                leftStickStateRef.current.set(-leftY, leftX);
+                leftStickStateRef.current.set(-leftY, -leftX);
                 leftStickUpdated = true;
               } else if (prevGamepadCountRef.current > 0) {
                 // If stick was previously active but now centered, reset its state
@@ -188,7 +188,7 @@ export default function useGamepadInput({ onGamepadUpdate, onGamepadDisconnected
               const angularVector = new Vector3({
                 x: 0,
                 y: -leftStickStateRef.current.x, // Y-axis control (up/down)
-                z: -leftStickStateRef.current.y  // Z-axis control (left/right)
+                z: leftStickStateRef.current.y  // Z-axis control (left/right)
               });
               onGamepadUpdate({
                 stick: 'left',
@@ -198,7 +198,7 @@ export default function useGamepadInput({ onGamepadUpdate, onGamepadDisconnected
 
             if (rightStickUpdated && rightMapping === 'movement') {
               // Right stick for movement
-              const linear = new Vector2(-rightStickYRef.current, rightStickXRef.current);
+              const linear = new Vector2(-rightStickYRef.current, -rightStickXRef.current);
               onGamepadUpdate({
                 stick: 'right',
                 linear: linear,

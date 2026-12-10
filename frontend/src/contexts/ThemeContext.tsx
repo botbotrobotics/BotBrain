@@ -49,7 +49,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         .from('user_profiles')
         .select('theme_color')
         .eq('user_id', user.id)
-        .single();
+        .single() as { data: { theme_color: string | null } | null; error: Error | null };
 
       if (!error && profile && profile.theme_color) {
         setThemeColor(profile.theme_color);

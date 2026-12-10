@@ -2,7 +2,8 @@
 
 import { useRobotConnection } from '@/contexts/RobotConnectionContext';
 import useRobotCamera from '@/hooks/ros/useRobotCamera';
-import { useEffect, useRef, useState, forwardRef } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
+import { useRenderVisibility } from '@/hooks/useRenderVisibility';
 import RobotOffline from './robot-offline';
 import { Loader, Maximize2, Minimize2 } from 'lucide-react';
 import { CameraType, OverlayType } from '@/types/CameraType';
@@ -12,18 +13,6 @@ import { NavigationTarget } from '@/contexts/NavigationTargetsContext';
 import { MapPose } from '@/hooks/ros/useMapPose';
 import { CameraConfig, projectWaypoint, calculateMarkerSize, projectPathPoint } from '@/utils/waypointProjection';
 import { NavPlan } from '@/hooks/ros/useRosNavPlan';
-
-// Simple throttle function
-function throttle<T extends (...args: any[]) => void>(fn: T, delay: number): T {
-  let lastCall = 0;
-  return ((...args: any[]) => {
-    const now = Date.now();
-    if (now - lastCall >= delay) {
-      lastCall = now;
-      fn(...args);
-    }
-  }) as T;
-}
 
 // Color mapping for overlay colors
 const overlayColorMap: Record<string, string> = {
@@ -35,7 +24,7 @@ const overlayColorMap: Record<string, string> = {
   green: 'rgba(0, 128, 0, 0.7)',
 };
 
-export default function RosCameraImg({
+function RosCameraImgImpl({
   width,
   height,
   topicName,
@@ -48,6 +37,9 @@ export default function RosCameraImg({
   cameraConfig,
   pathArEnabled = false,
   navPlan = null,
+  fit = 'contain',
+  borderless = false,
+  hideFullscreenButton = false,
 }: {
   width?: number;
   height?: number;
@@ -61,6 +53,9 @@ export default function RosCameraImg({
   cameraConfig?: CameraConfig;
   pathArEnabled?: boolean;
   navPlan?: NavPlan | null;
+  fit?: 'contain' | 'cover';
+  borderless?: boolean;
+  hideFullscreenButton?: boolean;
 }) {
   const [content, setContent] = useState<React.ReactNode | undefined>(
     undefined
@@ -78,8 +73,18 @@ export default function RosCameraImg({
 
   // Cache of last image data (can be string or binary)
   const lastImageDataRef = useRef<any>(null);
-  // Ref for throttled canvas update function
-  const throttledUpdateCanvasRef = useRef<() => void>(() => {});
+  // Worker + pending bitmap ref for off-main-thread decoding
+  const workerRef = useRef<Worker | null>(null);
+  const latestBitmapRef = useRef<ImageBitmap | null>(null);
+  const frameCounterRef = useRef(0);
+  const rafRef = useRef<number | null>(null);
+  const streamIdRef = useRef<string>(`cam-${cameraType}-${topicName ?? 'default'}`);
+  // Dirty tracking: skip canvas redraw when neither bitmap nor AR state changed.
+  const dirtyCounterRef = useRef(0);
+  const lastDrawnDirtyRef = useRef(-1);
+  const markDirty = () => { dirtyCounterRef.current++; };
+  // Visibility gating for rAF: pauses paint work when off-screen or tab hidden.
+  const { setElement: setVisibilityEl, isVisibleRef } = useRenderVisibility();
   // Store the current overlay type in a ref for access in the draw function
   const overlayRef = useRef<OverlayType>(overlay);
   // Store the current overlay color
@@ -94,32 +99,46 @@ export default function RosCameraImg({
   // Refs for path AR overlay
   const pathArEnabledRef = useRef(pathArEnabled);
   const navPlanRef = useRef(navPlan);
+  const fitRef = useRef(fit);
 
   // Update AR refs when props change
   useEffect(() => {
     waypointArEnabledRef.current = waypointArEnabled;
+    markDirty();
   }, [waypointArEnabled]);
 
   useEffect(() => {
     navigationTargetsRef.current = navigationTargets;
+    markDirty();
   }, [navigationTargets]);
 
   useEffect(() => {
     robotPoseRef.current = robotPose;
+    markDirty();
   }, [robotPose]);
 
   useEffect(() => {
     cameraConfigRef.current = cameraConfig;
+    markDirty();
   }, [cameraConfig]);
 
   // Update path AR refs when props change
   useEffect(() => {
     pathArEnabledRef.current = pathArEnabled;
+    markDirty();
   }, [pathArEnabled]);
 
   useEffect(() => {
     navPlanRef.current = navPlan;
+    markDirty();
   }, [navPlan]);
+
+  useEffect(() => {
+    fitRef.current = fit;
+    // Re-measure on fit change so the next frame redraws correctly
+    canvasSetSize.current = false;
+    markDirty();
+  }, [fit]);
 
   // Load the overlay color from settings
   useEffect(() => {
@@ -129,7 +148,12 @@ export default function RosCameraImg({
 
   useEffect(() => {
     overlayRef.current = overlay;
+    markDirty();
   }, [overlay]);
+
+  useEffect(() => {
+    markDirty();
+  }, [overlayColor]);
 
   useEffect(() => {
     latestImageRef.current = image;
@@ -177,9 +201,9 @@ export default function RosCameraImg({
     const handleFullScreenChange = () => {
       if (document.fullscreenElement === null) {
         setIsFullScreen(false);
-        // Reset canvas size when exiting full-screen
+        // Reset canvas size when exiting full-screen — rAF loop will pick up the new bounds
         canvasSetSize.current = false;
-        throttledUpdateCanvasRef.current();
+        markDirty();
       }
     };
 
@@ -529,7 +553,7 @@ export default function RosCameraImg({
         color = '#22c55e'; // green
       } else if (target.isCurrent) {
         color = '#f59e0b'; // orange
-      } else if (target.type === 'mission') {
+      } else if (target.type === 'waypoint_route') {
         color = '#a855f7'; // purple
       } else {
         color = '#3b82f6'; // blue
@@ -601,7 +625,7 @@ export default function RosCameraImg({
     ctx.fillText(`${distance.toFixed(1)}m`, 0, size + 8);
 
     // Draw waypoint index inside diamond for missions
-    if (target.type === 'mission' && target.index !== undefined) {
+    if (target.type === 'waypoint_route' && target.index !== undefined) {
       ctx.shadowBlur = 0;
       ctx.shadowOffsetX = 0;
       ctx.shadowOffsetY = 0;
@@ -666,84 +690,122 @@ export default function RosCameraImg({
     ctx.restore();
   };
 
-  // Create throttled function only once
+  // Initialize a dedicated decoder worker for this camera instance
   useEffect(() => {
-    throttledUpdateCanvasRef.current = throttle(async () => {
-      const currentImage = latestImageRef.current;
-      if (!currentImage.data || isImageDataEmpty(currentImage.data)) {
+    const worker = new Worker(
+      new URL('../workers/image-decoder.worker.ts', import.meta.url)
+    );
+    workerRef.current = worker;
+
+    worker.onmessage = (e: MessageEvent<{ id: number; bitmap?: ImageBitmap; error?: string }>) => {
+      const { bitmap, error } = e.data;
+      if (error) {
+        console.error('Error processing JPEG image (worker):', error);
         return;
       }
-      if (!canvasRef.current) return;
+      if (!bitmap) return;
+      // Replace any pending undrawn bitmap
+      if (latestBitmapRef.current) {
+        latestBitmapRef.current.close();
+      }
+      latestBitmapRef.current = bitmap;
+      markDirty();
+    };
 
-      try {
-        const canvas = canvasRef.current;
-        const bitmap = await createBitmapFromJPEG(currentImage.data);
-        
-        // Set canvas dimensions to match its display size
+    return () => {
+      worker.terminate();
+      workerRef.current = null;
+      if (latestBitmapRef.current) {
+        latestBitmapRef.current.close();
+        latestBitmapRef.current = null;
+      }
+    };
+  }, []);
+
+  // rAF render loop — draws latest bitmap + overlays only when dirty.
+  useEffect(() => {
+    const render = () => {
+      const canvas = canvasRef.current;
+      const bitmap = latestBitmapRef.current;
+
+      // Skip paint work when the canvas is off-screen or tab is hidden.
+      if (!isVisibleRef.current) {
+        rafRef.current = requestAnimationFrame(render);
+        return;
+      }
+
+      // Skip draw when nothing changed since last paint.
+      if (dirtyCounterRef.current === lastDrawnDirtyRef.current) {
+        rafRef.current = requestAnimationFrame(render);
+        return;
+      }
+
+      if (canvas && bitmap) {
         if (!canvasSetSize.current) {
           const parentRect = canvas.parentElement?.getBoundingClientRect();
           if (parentRect) {
-            // Get the display dimensions
-            const displayWidth = parentRect.width;
-            const displayHeight = parentRect.height;
-            
-            // Set the canvas dimensions to match the display size
-            // This ensures the canvas uses the full container space
-            canvas.width = displayWidth;
-            canvas.height = displayHeight;
-            
+            canvas.width = parentRect.width;
+            canvas.height = parentRect.height;
             canvasSetSize.current = true;
           }
         }
-        
-        // Calculate scaling to maintain aspect ratio
+
         const canvasRatio = canvas.width / canvas.height;
         const imageRatio = bitmap.width / bitmap.height;
+        let drawWidth: number, drawHeight: number, offsetX: number, offsetY: number;
 
-        let drawWidth, drawHeight, offsetX, offsetY;
-
-        if (imageRatio > canvasRatio) {
-          // Image is wider than canvas
-          drawWidth = canvas.width;
-          drawHeight = canvas.width / imageRatio;
-          offsetX = 0;
-          offsetY = (canvas.height - drawHeight) / 2;
+        if (fitRef.current === 'cover') {
+          if (imageRatio > canvasRatio) {
+            drawHeight = canvas.height;
+            drawWidth = canvas.height * imageRatio;
+            offsetX = (canvas.width - drawWidth) / 2;
+            offsetY = 0;
+          } else {
+            drawWidth = canvas.width;
+            drawHeight = canvas.width / imageRatio;
+            offsetX = 0;
+            offsetY = (canvas.height - drawHeight) / 2;
+          }
         } else {
-          // Image is taller than canvas
-          drawHeight = canvas.height;
-          drawWidth = canvas.height * imageRatio;
-          offsetX = (canvas.width - drawWidth) / 2;
-          offsetY = 0;
+          if (imageRatio > canvasRatio) {
+            drawWidth = canvas.width;
+            drawHeight = canvas.width / imageRatio;
+            offsetX = 0;
+            offsetY = (canvas.height - drawHeight) / 2;
+          } else {
+            drawHeight = canvas.height;
+            drawWidth = canvas.height * imageRatio;
+            offsetX = (canvas.width - drawWidth) / 2;
+            offsetY = 0;
+          }
         }
 
-        // Store video bounds for overlay positioning
-        videoBoundsRef.current = {
-          offsetX,
-          offsetY,
-          width: drawWidth,
-          height: drawHeight
-        };
+        videoBoundsRef.current = { offsetX, offsetY, width: drawWidth, height: drawHeight };
 
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const ctx = canvas.getContext('2d');
         if (ctx) {
-          // Clear previous frame
           ctx.clearRect(0, 0, canvas.width, canvas.height);
-          // Draw image with calculated dimensions to maintain aspect ratio
           ctx.drawImage(bitmap, offsetX, offsetY, drawWidth, drawHeight);
-
-          // Draw overlay if needed
           drawOverlay(ctx, canvas.width, canvas.height);
-
-          // Draw path AR overlay if enabled (draw path behind waypoints)
           drawPathOverlay(ctx, canvas.width, canvas.height);
-
-          // Draw waypoint AR overlay if enabled
           drawWaypointOverlay(ctx, canvas.width, canvas.height);
+          lastDrawnDirtyRef.current = dirtyCounterRef.current;
         }
-      } catch (error) {
-        console.error('Error processing JPEG image:', error);
+
+        // Keep last bitmap alive for redraw when image stream slows down —
+        // don't close here; a new one will replace it on next decode.
       }
-    }, 25);
+
+      rafRef.current = requestAnimationFrame(render);
+    };
+
+    rafRef.current = requestAnimationFrame(render);
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
   }, [overlayColor]);
 
   // Update canvas when entering or exiting full-screen
@@ -751,95 +813,64 @@ export default function RosCameraImg({
     if (isFullScreen) {
       // Reset canvas size when entering full-screen so it adapts to new size
       canvasSetSize.current = false;
-    }
-    
-    if (
-      canvasRef.current &&
-      image !== undefined &&
-      image.format === 'jpeg' &&
-      image.data &&
-      !isImageDataEmpty(image.data)
-    ) {
-      throttledUpdateCanvasRef.current();
+      markDirty();
     }
   }, [isFullScreen]);
 
-  // Update canvas only if the image changed and using throttledUpdateCanvas
+  // Attach visibility observer to the persistent container div.
+  useEffect(() => {
+    setVisibilityEl(containerRef.current);
+    return () => setVisibilityEl(null);
+  }, [setVisibilityEl]);
+
+  // Re-measure the canvas backing store whenever the container box changes
+  // (late layout settle on load, expand/collapse animation, window resize).
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      canvasSetSize.current = false;
+      markDirty();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Post new image data to the worker for decoding
   useEffect(() => {
     if (
-      canvasRef.current &&
-      image !== undefined &&
-      image.format === 'jpeg' &&
-      image.data &&
-      !isImageDataEmpty(image.data)
+      !workerRef.current ||
+      image === undefined ||
+      image.format !== 'jpeg' ||
+      !image.data ||
+      isImageDataEmpty(image.data)
     ) {
-      // Check if the image data is different from the last one
-      // For binary data, we can't directly compare, so we'll just update
-      const isStringData = typeof image.data === 'string';
-      if (isStringData && lastImageDataRef.current === image.data) {
-        return;
-      }
-      lastImageDataRef.current = image.data;
-      throttledUpdateCanvasRef.current();
+      return;
     }
+
+    const isStringData = typeof image.data === 'string';
+    if (isStringData && lastImageDataRef.current === image.data) {
+      return;
+    }
+    lastImageDataRef.current = image.data;
+
+    const frameId = ++frameCounterRef.current;
+    workerRef.current.postMessage({
+      id: frameId,
+      data: image.data,
+      robotId: streamIdRef.current,
+    });
   }, [image, width, height, cameraType]);
 
-  // Force update when overlay changes
-  useEffect(() => {
-    if (
-      canvasRef.current &&
-      image !== undefined &&
-      image.format === 'jpeg' &&
-      image.data &&
-      !isImageDataEmpty(image.data)
-    ) {
-      throttledUpdateCanvasRef.current();
-    }
-  }, [overlay]);
-
-  // Force update when overlay color changes
-  useEffect(() => {
-    if (
-      canvasRef.current &&
-      image !== undefined &&
-      image.format === 'jpeg' &&
-      image.data &&
-      !isImageDataEmpty(image.data)
-    ) {
-      throttledUpdateCanvasRef.current();
-    }
-  }, [overlayColor]);
-
-  // Force update when AR overlay state changes
-  useEffect(() => {
-    if (
-      canvasRef.current &&
-      image !== undefined &&
-      image.format === 'jpeg' &&
-      image.data &&
-      !isImageDataEmpty(image.data)
-    ) {
-      throttledUpdateCanvasRef.current();
-    }
-  }, [waypointArEnabled, navigationTargets, robotPose]);
-
-  // Force update when path AR overlay state changes
-  useEffect(() => {
-    if (
-      canvasRef.current &&
-      image !== undefined &&
-      image.format === 'jpeg' &&
-      image.data &&
-      !isImageDataEmpty(image.data)
-    ) {
-      throttledUpdateCanvasRef.current();
-    }
-  }, [pathArEnabled, navPlan]);
+  // Overlay/color/AR/path state changes are picked up automatically by the rAF
+  // render loop on the next frame — no explicit redraw trigger needed.
 
   useEffect(() => {
     if (image === undefined || image.format !== 'jpeg') {
       setContent(
-        <span className="w-full h-full border-2 border-gray-200 dark:border-black rounded-lg flex flex-col items-center justify-center text-center">
+        <span
+          className={`w-full h-full flex flex-col items-center justify-center text-center ${borderless ? '' : 'border-2 border-gray-200 dark:border-black rounded-lg'}`}
+        >
           <Loader className="w-5 h-5 animate-spin" />
           {t('robotCams', 'initializingCamera')}
         </span>
@@ -848,31 +879,34 @@ export default function RosCameraImg({
       setContent(
         <div className="relative w-full h-full">
           <canvas
-            className="rounded-lg border-2 border-gray-200 dark:border-black"
-            style={{ 
+            className={borderless ? '' : 'rounded-lg border-2 border-gray-200 dark:border-black'}
+            style={{
               width: '100%',
               height: '100%',
-              objectFit: 'contain',
+              objectFit: fit,
+              display: 'block',
             }}
             ref={canvasRef}
             id={`camera-canvas-${cameraType}`}
           />
-          <button
-            className="absolute top-3 left-3 bg-black/50 hover:bg-black/70 text-white rounded-lg p-1.5 transition-colors"
-            onClick={toggleFullScreen}
-            aria-label={isFullScreen ? t('robotCams', 'exitFullscreen') : t('robotCams', 'enterFullscreen')}
-            title={isFullScreen ? t('robotCams', 'exitFullscreen') : t('robotCams', 'enterFullscreen')}
-          >
-            {isFullScreen ? (
-              <Minimize2 className="w-4 h-4" />
-            ) : (
-              <Maximize2 className="w-4 h-4" />
-            )}
-          </button>
+          {!hideFullscreenButton && (
+            <button
+              className="absolute top-3 left-3 bg-black/50 hover:bg-black/70 text-white rounded-lg p-1.5 transition-colors"
+              onClick={toggleFullScreen}
+              aria-label={isFullScreen ? t('robotCams', 'exitFullscreen') : t('robotCams', 'enterFullscreen')}
+              title={isFullScreen ? t('robotCams', 'exitFullscreen') : t('robotCams', 'enterFullscreen')}
+            >
+              {isFullScreen ? (
+                <Minimize2 className="w-4 h-4" />
+              ) : (
+                <Maximize2 className="w-4 h-4" />
+              )}
+            </button>
+          )}
         </div>
       );
     }
-  }, [image, cameraType, t, isFullScreen]);
+  }, [image, cameraType, t, isFullScreen, borderless, fit, hideFullscreenButton]);
 
   return (
     <div 
@@ -885,33 +919,5 @@ export default function RosCameraImg({
   );
 }
 
-async function createBitmapFromJPEG(data: any): Promise<ImageBitmap> {
-  let blob: Blob;
-
-  // Handle different data types
-  if (typeof data === 'string') {
-    // Handle string data (base64)
-    const dataUrl = data.startsWith('data:image/jpeg;base64,')
-      ? data
-      : 'data:image/jpeg;base64,' + data;
-      
-    // Convert dataURL to Blob
-    const response = await fetch(dataUrl);
-    blob = await response.blob();
-  } 
-  else if (data instanceof Uint8Array || data instanceof ArrayBuffer) {
-    // Handle binary data from CBOR
-    blob = new Blob([data], { type: 'image/jpeg' });
-  }
-  else if (Array.isArray(data)) {
-    // Handle array of numbers (sometimes returned by CBOR)
-    const uint8Array = new Uint8Array(data);
-    blob = new Blob([uint8Array], { type: 'image/jpeg' });
-  }
-  else {
-    throw new Error('Unsupported image data format');
-  }
-
-  // Create and return ImageBitmap
-  return await createImageBitmap(blob);
-}
+const RosCameraImg = memo(RosCameraImgImpl);
+export default RosCameraImg;

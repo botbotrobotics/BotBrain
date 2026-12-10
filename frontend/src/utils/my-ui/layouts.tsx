@@ -1,5 +1,4 @@
 import { generateId, Widget } from '@/contexts/DashboardContext';
-import { CameraType, RobotCameraType } from '@/types/CameraType';
 import { RobotActionTypeName } from '@/types/RobotActionTypes';
 import { StickType } from '@/types/StickType';
 
@@ -209,26 +208,6 @@ const layouts: Record<LayoutType, Widget[]> = {
       id: generateId(),
       size: { width: 400, height: 700 },
       position: { x: 650, y: 0 },
-    },
-    {
-      type: 'camera',
-      id: generateId(),
-      size: { width: 400, height: 700 },
-      position: { x: 1050, y: 0 },
-      props: {
-        robotCamera: 'sideCam' as RobotCameraType,
-        cameraType: 'rgb' as CameraType,
-      },
-    },
-    {
-      type: 'camera',
-      id: generateId(),
-      size: { width: 400, height: 700 },
-      position: { x: 1450, y: 0 },
-      props: {
-        robotCamera: 'sideCam' as RobotCameraType,
-        cameraType: 'thermal' as CameraType,
-      },
     },
   ],
 };

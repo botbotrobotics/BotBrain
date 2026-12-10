@@ -11,6 +11,8 @@ import {
   FolderOpen,
   Edit2,
   Star,
+  Lock,
+  LockOpen,
 } from 'lucide-react';
 import { useDashboard, WidgetType } from '@/contexts/DashboardContext';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -22,10 +24,12 @@ import { AddWidgetModal } from './AddWidgetModal';
 import { ConfirmModal } from './ConfirmModal';
 import { useSupabase } from '@/contexts/SupabaseProvider';
 
+const FAVORITE_LOADED_SESSION_KEY = 'dashboard-favorite-loaded';
+
 export function WidgetSelector() {
   const [showAddWidgetModal, setShowAddWidgetModal] = useState(false);
   const [layoutIsOpen, setLayoutIsOpen] = useState(false);
-  const { addWidget, clearWidgets, widgets } = useDashboard();
+  const { addWidget, clearWidgets, widgets, isEditMode, setEditMode } = useDashboard();
   const { t } = useLanguage();
   const { user } = useSupabase();
 
@@ -57,7 +61,11 @@ export function WidgetSelector() {
   useEffect(() => {
     if (user) {
       fetchUserLayouts();
-      loadFavoriteOnStart();
+      // Only load favorite on first app load in this session
+      const favoriteAlreadyLoaded = sessionStorage.getItem(FAVORITE_LOADED_SESSION_KEY);
+      if (!favoriteAlreadyLoaded) {
+        loadFavoriteOnStart();
+      }
     }
     fetchPublicLayouts();
   }, [user]);
@@ -95,10 +103,16 @@ export function WidgetSelector() {
           favoriteLayout.layout_data.forEach((widget) => {
             addWidget(widget.type, widget);
           });
+          sessionStorage.setItem(FAVORITE_LOADED_SESSION_KEY, 'true');
         }, 100);
+      } else {
+        // Even if no favorite exists, mark as checked so we don't re-check
+        sessionStorage.setItem(FAVORITE_LOADED_SESSION_KEY, 'true');
       }
     } catch (error) {
       console.error('Failed to load favorite layout:', error);
+      // Mark as loaded even on error to prevent repeated attempts
+      sessionStorage.setItem(FAVORITE_LOADED_SESSION_KEY, 'true');
     }
   };
 
@@ -201,48 +215,69 @@ export function WidgetSelector() {
     <div className="relative">
       <div className="flex space-x-1">
         <button
-          onClick={() => setShowAddWidgetModal(true)}
-          className="inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium bg-primary dark:bg-botbot-purple text-white hover:bg-primary/90 dark:hover:bg-botbot-purple/90 focus:outline-none"
-        >
-          <Plus className="mr-1 h-4 w-4" />
-          {t('myUI', 'addWidget')}
-        </button>
-
-        <button
-          onClick={() => setLayoutIsOpen(!layoutIsOpen)}
-          className="inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium bg-primary dark:bg-botbot-purple text-white hover:bg-primary/90 dark:hover:bg-botbot-purple/90 focus:outline-none"
-        >
-          {t('myUI', 'layout')}
-          <ChevronDown className="ml-1 h-4 w-4" />
-        </button>
-
-
-        {user && (
-          <button
-            onClick={handleSaveToSupabase}
-            className="inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium bg-green-600 dark:bg-green-700 text-white hover:bg-green-700 dark:hover:bg-green-800 focus:outline-none"
-            title={t('myUI', 'saveToCloudTooltip')}
-          >
-            <FolderOpen className="h-4 w-4 mr-1" />
-            {t('myUI', 'saveToCloud')}
-          </button>
-        )}
-
-        <button
           onClick={() => {
-            if (widgets.length > 0) {
-              setShowClearConfirm(true);
-            } else {
-              clearWidgets();
-            }
+            setEditMode(!isEditMode);
+            setLayoutIsOpen(false);
           }}
-          className="inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium bg-gray-600 dark:bg-gray-700 text-white hover:bg-gray-700 dark:hover:bg-gray-800 focus:outline-none"
-          title="Clear current layout and start fresh"
+          className={`inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium text-white focus:outline-none ${
+            isEditMode
+              ? 'bg-gray-600 dark:bg-gray-700 hover:bg-gray-700 dark:hover:bg-gray-800'
+              : 'bg-amber-500 dark:bg-amber-600 hover:bg-amber-600 dark:hover:bg-amber-700'
+          }`}
+          title={isEditMode ? t('myUI', 'lockLayout') : t('myUI', 'unlockLayout')}
         >
-          <Layout className="h-4 w-4 mr-1" />
-          New Layout
+          {isEditMode ? (
+            <LockOpen className="h-4 w-4" />
+          ) : (
+            <Lock className="h-4 w-4" />
+          )}
         </button>
 
+        {isEditMode && (
+          <>
+            <button
+              onClick={() => setShowAddWidgetModal(true)}
+              className="inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium bg-primary dark:bg-botbot-purple text-white hover:bg-primary/90 dark:hover:bg-botbot-purple/90 focus:outline-none"
+            >
+              <Plus className="mr-1 h-4 w-4" />
+              {t('myUI', 'addWidget')}
+            </button>
+
+            <button
+              onClick={() => setLayoutIsOpen(!layoutIsOpen)}
+              className="inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium bg-primary dark:bg-botbot-purple text-white hover:bg-primary/90 dark:hover:bg-botbot-purple/90 focus:outline-none"
+            >
+              {t('myUI', 'layout')}
+              <ChevronDown className="ml-1 h-4 w-4" />
+            </button>
+
+            {user && (
+              <button
+                onClick={handleSaveToSupabase}
+                className="inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium bg-green-600 dark:bg-green-700 text-white hover:bg-green-700 dark:hover:bg-green-800 focus:outline-none"
+                title={t('myUI', 'saveToCloudTooltip')}
+              >
+                <FolderOpen className="h-4 w-4 mr-1" />
+                {t('myUI', 'saveToCloud')}
+              </button>
+            )}
+
+            <button
+              onClick={() => {
+                if (widgets.length > 0) {
+                  setShowClearConfirm(true);
+                } else {
+                  clearWidgets();
+                }
+              }}
+              className="inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium bg-gray-600 dark:bg-gray-700 text-white hover:bg-gray-700 dark:hover:bg-gray-800 focus:outline-none"
+              title="Clear current layout and start fresh"
+            >
+              <Layout className="h-4 w-4 mr-1" />
+              New Layout
+            </button>
+          </>
+        )}
       </div>
 
       {layoutIsOpen && (

@@ -2,9 +2,6 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch_ros.actions import Node
-import launch
-from launch.substitutions import LaunchConfiguration, TextSubstitution
-from launch.actions import DeclareLaunchArgument
 
 ################### user configure parameters for ros2 start ###################
 xfer_format   = 0    # 0-Pointcloud2(PointXYZRTL), 1-customized pointcloud format
@@ -22,18 +19,13 @@ user_config_path = os.path.join(cur_config_path, 'MID360_config.json')
 
 def generate_launch_description():
 
-    prefix_arg = DeclareLaunchArgument(
-        'prefix', default_value='', description='Prefixo do robô (ex: mybot/)')
-    
-    frame_id_subst = [LaunchConfiguration('prefix'), TextSubstitution(text='mid360_link')]
-
     livox_ros2_params = [
         {"xfer_format": xfer_format},
         {"multi_topic": multi_topic},
         {"data_src": data_src},
         {"publish_freq": publish_freq},
         {"output_data_type": output_type},
-        {"frame_id": frame_id_subst},
+        {"frame_id": frame_id},
         {"lvx_file_path": lvx_file_path},
         {"user_config_path": user_config_path},
         {"cmdline_input_bd_code": cmdline_bd_code}
@@ -49,7 +41,6 @@ def generate_launch_description():
     )
 
     return LaunchDescription([
-        prefix_arg,
         livox_driver
     ])
 

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { auditLogger } from '@/utils/audit-logger';
+import { findFreePosition } from '@/utils/my-ui/placement';
 
 // Add a simple uuid generator
 export function generateId() {
@@ -22,17 +23,13 @@ export type WidgetType =
   | 'buttonGroup'
   | 'sidewaysgauge'
   | 'joystick'
-  | 'audio'
-  | 'microphone'
   | 'map'
   | 'aiStream'
   | 'recentDetections'
-  | 'ttsPresets'
   | 'mapsManagement'
-  | 'soundClips'
   | 'recorder'
-  | 'delivery'
-  | 'missions';
+  | 'waypoints'
+  | 'places';
 
 export interface Widget {
   id: string;
@@ -55,39 +52,72 @@ interface DashboardContextType {
     size: { width: number; height: number }
   ) => void;
   updateWidgetProps: (id: string, props: Record<string, any>) => void;
+  duplicateWidget: (id: string) => void;
   clearWidgets: () => void;
   saveLayout: () => boolean;
   loadLayout: () => boolean;
+  isEditMode: boolean;
+  setEditMode: (value: boolean) => void;
+  focusedWidgetId: string | null;
+  focusWidget: (id: string) => void;
 }
 
 const DashboardContext = createContext<DashboardContextType | undefined>(
   undefined
 );
 
-const LOCAL_STORAGE_KEY = 'dashboard-widgets';
+const DEFAULT_STORAGE_KEY = 'dashboard-widgets';
+const EDIT_MODE_STORAGE_KEY = 'dashboard-edit-mode';
 
-export function DashboardProvider({ children }: { children: React.ReactNode }) {
+export function DashboardProvider({ children, storageKey = DEFAULT_STORAGE_KEY }: { children: React.ReactNode; storageKey?: string }) {
   const [widgets, setWidgets] = useState<Widget[]>([]);
+  const [isEditMode, setIsEditMode] = useState(true);
+  const [focusedWidgetId, setFocusedWidgetId] = useState<string | null>(null);
+  const hasLoadedRef = useRef(false);
 
-  // Load widgets from localStorage on initial render
+  // Load widgets and edit-mode preference from localStorage on initial render
   useEffect(() => {
     loadSavedWidgets();
+    try {
+      const savedEditMode = localStorage.getItem(EDIT_MODE_STORAGE_KEY);
+      if (savedEditMode !== null) {
+        setIsEditMode(savedEditMode === 'true');
+      }
+    } catch {
+      // localStorage unavailable; keep default
+    }
   }, []);
 
-  // Auto-save widgets to localStorage whenever they change
+  // Auto-save widgets to localStorage whenever they change (after initial load,
+  // so an empty dashboard persists as empty instead of resurrecting old widgets)
   useEffect(() => {
-    if (widgets.length > 0) {
-      try {
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(widgets));
-      } catch (error) {
-        console.error('Failed to auto-save widgets to localStorage', error);
-      }
+    if (!hasLoadedRef.current) {
+      hasLoadedRef.current = true;
+      return;
+    }
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(widgets));
+    } catch (error) {
+      console.error('Failed to auto-save widgets to localStorage', error);
     }
   }, [widgets]);
 
+  const setEditMode = (value: boolean) => {
+    setIsEditMode(value);
+    try {
+      localStorage.setItem(EDIT_MODE_STORAGE_KEY, String(value));
+    } catch {
+      // localStorage unavailable; state still updates for this session
+    }
+  };
+
+  const focusWidget = (id: string) => {
+    setFocusedWidgetId(id);
+  };
+
   const loadSavedWidgets = () => {
     try {
-      const savedWidgets = localStorage.getItem(LOCAL_STORAGE_KEY);
+      const savedWidgets = localStorage.getItem(storageKey);
       if (savedWidgets) {
         const parsed: Widget[] = JSON.parse(savedWidgets);
         // Deduplicate widgets by ID to prevent React key errors
@@ -98,7 +128,7 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
         // If duplicates were found, save the cleaned version
         if (uniqueWidgets.length !== parsed.length) {
           console.warn('Removed duplicate widgets from saved layout');
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(uniqueWidgets));
+          localStorage.setItem(storageKey, JSON.stringify(uniqueWidgets));
         }
         setWidgets(uniqueWidgets);
         return true;
@@ -116,17 +146,16 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     let defaultPosition = { x: 50, y: 50 };
     let defaultSize = { width: 400, height: 300 };
     
-    // If no position provided, generate random position
+    // If no position provided, find a free spot that doesn't overlap existing widgets
     if (!widgetData?.position) {
       const container = document.querySelector('[data-dashboard-container]');
       if (container) {
         const rect = container.getBoundingClientRect();
-        const maxX = Math.max(0, rect.width - defaultSize.width);
-        const maxY = Math.max(0, rect.height - defaultSize.height);
-        defaultPosition = {
-          x: Math.floor(Math.random() * maxX),
-          y: Math.floor(Math.random() * maxY)
-        };
+        defaultPosition = findFreePosition(
+          widgets,
+          widgetData?.size ?? defaultSize,
+          { width: rect.width, height: rect.height }
+        );
       }
     }
 
@@ -201,13 +230,49 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
+  const duplicateWidget = (id: string) => {
+    const source = widgets.find((w) => w.id === id);
+    if (!source) return;
+
+    let position = { x: source.position.x + 24, y: source.position.y + 24 };
+    const container = document.querySelector('[data-dashboard-container]');
+    if (container) {
+      const rect = container.getBoundingClientRect();
+      position = {
+        x: Math.max(0, Math.min(position.x, rect.width - source.size.width)),
+        y: Math.max(0, Math.min(position.y, rect.height - source.size.height)),
+      };
+    }
+
+    const clone: Widget = {
+      id: generateId(),
+      type: source.type,
+      position,
+      size: { ...source.size },
+      props: source.props ? JSON.parse(JSON.stringify(source.props)) : undefined,
+    };
+    setWidgets((prev) => [...prev, clone]);
+    setFocusedWidgetId(clone.id);
+
+    auditLogger.log({
+      event_type: 'system',
+      event_action: 'settings_updated',
+      event_details: {
+        action: 'widget_added',
+        widget_type: source.type,
+        widget_id: clone.id,
+        duplicated_from: id,
+      },
+    });
+  };
+
   const clearWidgets = () => {
     setWidgets([]);
   };
 
   const saveLayout = () => {
     try {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(widgets));
+      localStorage.setItem(storageKey, JSON.stringify(widgets));
       return true;
     } catch (error) {
       console.error('Failed to save widgets to localStorage', error);
@@ -228,9 +293,14 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
         updateWidgetPosition,
         updateWidgetSize,
         updateWidgetProps,
+        duplicateWidget,
         clearWidgets,
         saveLayout,
         loadLayout,
+        isEditMode,
+        setEditMode,
+        focusedWidgetId,
+        focusWidget,
       }}
     >
       {children}

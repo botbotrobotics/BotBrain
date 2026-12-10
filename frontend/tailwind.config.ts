@@ -255,6 +255,10 @@ export default {
           '0%': { transform: 'translateY(0)', opacity: '1' },
           '100%': { transform: 'translateY(-20px)', opacity: '0' },
         },
+        'ring-pulse': {
+          '0%': { transform: 'scale(0.85)', opacity: '1' },
+          '100%': { transform: 'scale(1.35)', opacity: '0' },
+        },
         successActionFeedback: {
           '0%': { opacity: '1' },
           '100%': { opacity: '0' },
@@ -291,6 +295,7 @@ export default {
         redFlash:
           'redScreenFlash 1.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards',
         'slide-up-fade-out': 'slide-up-fade-out 1s ease-out forwards',
+        'ring-pulse': 'ring-pulse 1.6s ease-out infinite',
         successActionFeedback: 'successActionFeedback 0.75s ease-out forwards',
         failActionFeedback: 'failActionFeedback 0.75s ease-out forwards',
         shimmer: 'shimmer 2s ease-in-out infinite',

@@ -1,0 +1,19 @@
+[Unit]
+Description=BotBrain Supabase backend service
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=root
+WorkingDirectory=BOTBRAIN_WORKSPACE_PATH/supabase
+ExecStart=/usr/bin/docker compose up -d --wait
+ExecStartPost=-BOTBRAIN_WORKSPACE_PATH/utils/link_robot.sh --auto
+ExecStop=/usr/bin/docker compose stop
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

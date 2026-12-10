@@ -1,4 +1,18 @@
-# bot_custom_interfaces
+<p align="center">
+  <a href="https://botbot.bot" target="_blank">
+    <img src="../../../docs/images/brand/botbrain_logo.png" alt="BotBot" width="250">
+  </a>
+</p>
+
+<h1 align="center"><img src="../../../docs/images/features/orchestration.png" alt="" width="48" align="absmiddle"> bot_custom_interfaces</h1>
+
+<p align="center"><b>Custom ROS 2 Messages, Services and Actions</b></p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/ROS2-Humble-blue?logo=ros" alt="ROS 2 Humble">
+  <img src="https://img.shields.io/badge/Interfaces-msg%20%C2%B7%20srv%20%C2%B7%20action-22314E" alt="msg · srv · action">
+  <img src="https://img.shields.io/badge/Software-AGPL--3.0-blue" alt="AGPL-3.0">
+</p>
 
 The custom ROS2 interfaces package for the BotBrain robot platform. This package defines all custom message types, service definitions, and action interfaces used throughout the robot system.
 
@@ -10,9 +24,9 @@ The `bot_custom_interfaces` package serves as the central repository for all cus
 
 ```
 bot_custom_interfaces/
+├── action/                       # Custom action definitions
 ├── msg/                          # Custom message definitions
 ├── srv/                          # Custom service definitions
-├── action/                       # Custom action definitions
 ├── CMakeLists.txt                # CMake build configuration
 ├── package.xml                   # ROS2 package manifest
 └── README.md                     # This file
@@ -93,8 +107,8 @@ bot_custom_interfaces/
 
 ### Interface Naming Conventions
 
-- **Messages**: Use descriptive names ending with the data type (e.g., `RobotStatus.msg`, `DeviceInfo.msg`)
-- **Services**: Use action-oriented names (e.g., `StartMapping.srv`, `SwitchGait.srv`)
+- **Messages**: Use descriptive names ending with the data type (e.g. `RobotStatus.msg`, `MotorTemperature.msg`)
+- **Services**: Use action-oriented names (e.g. `ObstacleAvoidance.srv`, `SetDefaultMap.srv`)
 - **Actions**: Use action-oriented names ending with "Action" (e.g., `NavigateAction.action`)
 - **Fields**: Use snake_case for field names (e.g., `robot_status`, `device_id`)
 
@@ -120,4 +134,14 @@ bot_custom_interfaces/
 
 ---
 
-**Note**: This package is fundamental to the entire robot system. Changes to interfaces can break compatibility with existing packages. Always test thoroughly and consider backward compatibility when modifying existing interfaces.
+> ℹ️ **Note**
+>
+> This package is fundamental to the entire robot system. Changes to interfaces can break compatibility with existing packages. Always test thoroughly and consider backward compatibility when modifying existing interfaces.
+
+---
+
+<p align="center">Made with 💜 in Brazil</p>
+
+<p align="right">
+  <img src="../../../docs/images/brand/icon.png" width="110">
+</p>

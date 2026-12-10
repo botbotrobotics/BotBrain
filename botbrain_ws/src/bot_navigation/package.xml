@@ -3,9 +3,9 @@
 <package format="3">
   <name>bot_navigation</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
-  <maintainer email="lcostanzo@botbot.bot">lucas</maintainer>
-  <license>TODO: License declaration</license>
+  <description>Autonomous navigation for BotBrain built on Nav2</description>
+  <maintainer email="placeholder@example.invalid">BotBot</maintainer>
+  <license>AGPL-3.0-only</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 

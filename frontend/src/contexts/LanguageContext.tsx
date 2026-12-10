@@ -16,20 +16,24 @@ type LanguageProviderProps = {
 };
 
 export function LanguageProvider({ children }: LanguageProviderProps) {
-  const [language, setLanguageState] = useState<LanguageCode>('pt'); // Default to Portuguese
+  const [language, setLanguageState] = useState<LanguageCode>('en'); // Default to English
 
   useEffect(() => {
     // Load saved language preference from localStorage if available
     const savedLanguage = localStorage.getItem('language') as LanguageCode | null;
-    if (savedLanguage && ['en', 'pt'].includes(savedLanguage)) {
+    if (savedLanguage && ['en', 'pt', 'es', 'fr', 'zh'].includes(savedLanguage)) {
       setLanguageState(savedLanguage);
     } else {
       // Auto-detect from browser language
       const browserLang = navigator.language?.toLowerCase() || '';
-      if (browserLang.startsWith('pt')) {
+      if (browserLang.startsWith('zh')) {
+        setLanguageState('zh');
+      } else if (browserLang.startsWith('pt')) {
         setLanguageState('pt');
-      } else {
-        setLanguageState('en');
+      } else if (browserLang.startsWith('es')) {
+        setLanguageState('es');
+      } else if (browserLang.startsWith('fr')) {
+        setLanguageState('fr');
       }
     }
   }, []);
@@ -41,9 +45,9 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
 
   // Translation function
   const t = <T extends TranslationKey>(section: T, key: NestedTranslationKey<T>): string => {
-    // Type assertion to avoid index signature error
-    const sectionTranslations = translations[language][section] as Record<string, string>;
-    return sectionTranslations[key as string] || `${String(section)}.${String(key)}`;
+    const langTranslations = (translations as Record<string, Record<string, Record<string, string>>>)[language] ?? translations['en'];
+    const sectionTranslations = langTranslations[section as string];
+    return sectionTranslations?.[key as string] || `${String(section)}.${String(key)}`;
   };
 
   return (

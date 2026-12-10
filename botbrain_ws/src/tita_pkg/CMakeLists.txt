@@ -27,22 +27,20 @@ endif()
 
 install(
   DIRECTORY
+    config
     urdf
     meshes
     xacro
     launch
     maps
-    config
   DESTINATION
     share/${PROJECT_NAME}/
+  PATTERN "__pycache__" EXCLUDE
 )
 
 install(PROGRAMS
-  scripts/tita_read.py
-  scripts/tita_write.py
-  scripts/tita_controller_commands.py
+  scripts/robot_node.py
   DESTINATION lib/${PROJECT_NAME}
 )
-ament_python_install_package(${PROJECT_NAME})
 
 ament_package()

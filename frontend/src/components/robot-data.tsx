@@ -6,11 +6,16 @@ import { MenuActionType } from '../types/RobotActionTypes';
 import useMenuActions from '@/hooks/useMenuActions';
 import useRobotBatteryState from '@/hooks/ros/useRobotBatteryState';
 import useRobotSpeed from '@/hooks/ros/useRobotSpeed';
-import { useEffect } from 'react';
+import { memo, useEffect } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { Info } from 'lucide-react';
+import { Info, ChevronUp, ChevronDown } from 'lucide-react';
 
-export default function RobotData() {
+interface RobotDataProps {
+  isCollapsed?: boolean;
+  onCollapseChange?: (collapsed: boolean) => void;
+}
+
+function RobotDataImpl({ isCollapsed = false, onCollapseChange }: RobotDataProps) {
   const menuActions = useMenuActions();
   const { t } = useLanguage();
 
@@ -28,6 +33,26 @@ export default function RobotData() {
     // console.log('render robot-data.tsx');
   }, [battery, speed]);
 
+  const handleExpand = () => onCollapseChange?.(false);
+  const handleCollapse = () => onCollapseChange?.(true);
+
+  if (isCollapsed) {
+    return (
+      <div className="w-full flex items-center gap-2 bg-white dark:bg-botbot-dark rounded-default-border border border-gray-200 dark:border-black px-3 py-2">
+        <Info className="w-4 h-4" />
+        <span className="text-sm font-medium">{t('robotData', 'title')}</span>
+        <div className="flex-1" />
+        <button
+          onClick={handleExpand}
+          className="flex-shrink-0 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-botbot-darker transition-colors"
+          title="Expand"
+        >
+          <ChevronUp className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+        </button>
+      </div>
+    );
+  }
+
   return (
     <Container
       title={
@@ -38,6 +63,15 @@ export default function RobotData() {
       }
       actions={actions}
       className="h-full"
+      customActions={
+        <button
+          onClick={handleCollapse}
+          className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-botbot-dark transition-colors"
+          title="Collapse"
+        >
+          <ChevronDown className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+        </button>
+      }
       customContentClasses="w-full h-min flex flex-col justify-between overflow-auto hide-scrollbar pt-1"
     >
       <div className="w-full flex flex-col items-center justify-center">
@@ -67,3 +101,5 @@ export default function RobotData() {
     </Container>
   );
 }
+
+export default memo(RobotDataImpl);

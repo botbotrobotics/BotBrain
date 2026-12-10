@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useSupabase } from '@/contexts/SupabaseProvider';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { Activity, TrendingUp } from 'lucide-react';
 
 interface HourlyActivity {
@@ -11,14 +12,15 @@ interface HourlyActivity {
 }
 
 export default function ActivityHeatmap() {
-  const { supabase, user } = useSupabase();
+  const { supabase, user, loading: authLoading } = useSupabase();
+  const { t } = useLanguage();
   const [hourlyData, setHourlyData] = useState<HourlyActivity[]>([]);
   const [loading, setLoading] = useState(true);
   const [maxActivity, setMaxActivity] = useState(0);
   const [totalActions, setTotalActions] = useState(0);
   const [weeklyActions, setWeeklyActions] = useState(0);
 
-  const days = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  const days = t('dashboardPage', 'weekdayInitials').split(',');
   const hours = Array.from({ length: 24 }, (_, i) => i);
 
   useEffect(() => {
@@ -33,7 +35,7 @@ export default function ActivityHeatmap() {
           .from('audit_logs')
           .select('created_at')
           .eq('user_id', user.id)
-          .gte('created_at', new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString());
+          .gte('created_at', new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()) as { data: { created_at: string }[] | null; error: Error | null };
 
         if (!error && activityData) {
           // Process data for heatmap
@@ -84,8 +86,13 @@ export default function ActivityHeatmap() {
       }
     };
 
+    if (authLoading) return; // auth still resolving -> keep skeleton
+    if (!user || !supabase) {
+      setLoading(false); // auth settled without session -> render empty state
+      return;
+    }
     fetchActivityData();
-  }, [user, supabase]);
+  }, [user, supabase, authLoading]);
 
   const getHeatmapColor = (count: number) => {
     if (count === 0) return 'bg-gray-100 dark:bg-gray-800/50';
@@ -121,10 +128,10 @@ export default function ActivityHeatmap() {
           </div>
           <div>
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
-              Activity Pattern
+              {t('dashboardPage', 'activityPattern')}
             </h3>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              Last 30 days
+              {t('dashboardPage', 'last30Days')}
             </p>
           </div>
         </div>
@@ -134,7 +141,7 @@ export default function ActivityHeatmap() {
             <span className="text-xs font-bold text-violet-700 dark:text-violet-300">
               {totalActions.toLocaleString()}
             </span>
-            <span className="text-xs text-violet-600 dark:text-violet-400">total</span>
+            <span className="text-xs text-violet-600 dark:text-violet-400">{t('dashboardPage', 'total')}</span>
           </div>
           <div className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
             <TrendingUp className="h-3 w-3" />
@@ -184,7 +191,7 @@ export default function ActivityHeatmap() {
                           hover:scale-125 hover:z-10 hover:shadow-lg cursor-pointer
                           ${getHeatmapColor(count)}
                         `}
-                        title={`${days[dayIndex]} ${hour}:00 - ${count} actions`}
+                        title={`${days[dayIndex]} ${hour}:00 - ${count} ${t('dashboardPage', 'actions')}`}
                       />
                     );
                   })}
@@ -196,7 +203,7 @@ export default function ActivityHeatmap() {
 
         {/* Compact Legend */}
         <div className="flex items-center justify-center gap-2 mt-3 pt-2 border-t border-gray-200 dark:border-gray-700/50">
-          <span className="text-[10px] text-gray-500 dark:text-gray-400">Less</span>
+          <span className="text-[10px] text-gray-500 dark:text-gray-400">{t('dashboardPage', 'heatmapLess')}</span>
           <div className="flex gap-[2px]">
             {[0, 20, 40, 60, 80, 100].map((_, i) => (
               <div
@@ -212,7 +219,7 @@ export default function ActivityHeatmap() {
               />
             ))}
           </div>
-          <span className="text-[10px] text-gray-500 dark:text-gray-400">More</span>
+          <span className="text-[10px] text-gray-500 dark:text-gray-400">{t('dashboardPage', 'heatmapMore')}</span>
         </div>
       </div>
     </div>

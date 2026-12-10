@@ -1,0 +1,14 @@
+[Unit]
+Description=BotBrain clock guard: restore and sync the clock before Docker starts
+After=systemd-timesyncd.service
+Before=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=root
+ExecStart=BOTBRAIN_WORKSPACE_PATH/utils/clock_guard.sh boot
+TimeoutStartSec=60
+
+[Install]
+WantedBy=docker.service

@@ -1,0 +1,48 @@
+yolo_node:
+  ros__parameters:
+
+    # ============================ TOPICS ===========================
+    topics:
+      camera: "front_camera/color/image_raw"       # input camera image topic (subscribed)
+      image_compressed: "yolo/image_compressed"    # annotated JPEG output topic (published)
+      detections: "yolo/detections"                # detections JSON output topic (published)
+
+    # ============================ MODEL ============================
+    model:
+      # model files (always under src/bot_yolo/models/yolo/). The launch file turns
+      # these names into full paths. Change here to swap models; the launch picks it up.
+      pt_name: "yolo26s.pt"          # PyTorch weights (source for engine build)
+      engine_name: "yolo26s.engine"  # TensorRT engine (used for inference)
+      imgsz: [480, 640] # network input size [H, W]. Must match the camera color profile.
+      conf: 0.50 # minimum confidence for a detection to be accepted (0.0-1.0).
+      device: "0" # load/inference device: "0" = GPU | "cpu".
+      export_device: "0" # engine BUILD device: "0" = GPU (FP16) | "dla:0" = DLA core 0 (+GPU fallback).
+
+    # ============================ TRACKING =========================
+    tracking:
+      use_tracking: false  # true = use model.track() (keeps IDs across frames); false = model.predict().
+      tracker_cfg: "bytetrack.yaml" # ultralytics tracker: "botsort.yaml" (robust) or "bytetrack.yaml" (fast).
+
+    # ============================ DRAW =============================
+    draw:
+      draw_labels: true # draw the text (label + confidence + id) on the boxes.
+      label_every_n: 1  # draw text every N frames (1 = every frame; higher = less cost).
+      line_thickness: 2 # bounding-box line thickness (px).
+      font_scale: 0.5  # text font scale.
+      font_thickness: 1 # text font thickness (px).
+
+    # ============================ UPLOAD ===========================
+    # Supabase uploader. Only sends when enabled at runtime (service command=5).
+    # The confidence threshold is shared with the model (model.conf), not set here.
+    upload:
+      session_id: ""          # groups detections of one run; empty = auto-generated UUID
+      object_filter: "0"      # classes to upload (e.g. "person,car" or "0,2"); empty = all
+      track_cooldown_sec: 2.0 # min seconds between uploads of the same track id
+      track_cache_max: 512    # max tracks kept for cooldown/dedupe (memory bound)
+      track_dedupe_once: true # upload each track id only once (first time it appears)
+      require_tracked: true   # only upload detections that have a track id (needs tracking on)
+      upload_image: true      # also upload the JPEG image (not just the DB row)
+      upload_jpeg_quality: 85 # JPEG quality (0-100) for the uploaded image
+
+    # ============================ NODE =============================
+    jpeg_quality: 50 # JPEG quality (0-100) of the annotated image published on yolo/image_compressed.

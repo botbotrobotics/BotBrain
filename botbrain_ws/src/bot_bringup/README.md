@@ -1,12 +1,18 @@
 <p align="center">
   <a href="https://botbot.bot" target="_blank">
-    <img src="https://cdn.prod.website-files.com/672ed723fbdc1589fa127239/672ed83e9ab7d55f18a3c43f_BotBot%20Purple%20Logo%20(2)-p-500.png" alt="BotBot" width="180">
+    <img src="../../../docs/images/brand/botbrain_logo.png" alt="BotBot" width="250">
   </a>
 </p>
 
-# bot_bringup
+<h1 align="center"><img src="../../../docs/images/features/orchestration.png" alt="" width="48" align="absmiddle"> bot_bringup</h1>
 
-**Core system orchestration package for BotBrain robotics framework**
+<p align="center"><b>Core system orchestration package for BotBrain robotics framework</b></p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/ROS2-Humble-blue?logo=ros" alt="ROS 2 Humble">
+  <img src="https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/Software-AGPL--3.0-blue" alt="AGPL-3.0">
+</p>
 
 The `bot_bringup` package serves as the central launch coordinator for the core robot system. It manages robot description loading, hardware interface initialization, velocity command multiplexing with priority-based arbitration, and communication interfaces.
 
@@ -18,41 +24,14 @@ This package is responsible for:
 - **System Orchestration**: Launching all core subsystems in correct dependency order
 - **Robot Interface Management**: Dynamically loading robot-specific hardware packages
 - **Velocity Command Arbitration**: Priority-based multiplexing of commands from multiple sources
-- **Safety Baseline**: Ensuring robot stops when no active commands
+- **Safety Baseline**: Ensuring the robot stops when no active commands (handled per-robot in the driver; see note below)
 - **Communication Bridges**: Web interface and remote control connectivity
 
+> ℹ️ **Note**
+>
+> **Idle-stop safety**: `twist_mux` is purely callback-driven — when every input times out, `cmd_vel_out` simply goes silent (it does not emit zeros on its own). Rather than run a dedicated zero-velocity publisher, the `go2_pkg`, `go2w_pkg` and `tita_pkg` drivers each run a **cmd_vel watchdog** (`g1_pkg` has none): if no `cmd_vel_out` message arrives within ~0.3 s while the base is moving, the driver actively stops the base. This also covers a dead `twist_mux` or a DDS dropout, not just an idle source.
+
 ## Nodes
-
-### zero_vel_publisher
-
-Lifecycle node that continuously publishes zero velocity commands as a safety baseline.
-
-**Executable**: `zero_vel_publisher.py`
-
-**Description**: Provides lowest-priority velocity command to ensure the robot stops when all other command sources timeout or become inactive. This acts as a safety mechanism.
-
-#### Publishers
-
-| Topic | Message Type | Description |
-|-------|--------------|-------------|
-| `cmd_vel_zero` | `geometry_msgs/Twist` | Zero velocity command (all fields = 0.0) |
-
-#### Lifecycle States
-
-| State | Description |
-|-------|-------------|
-| **Unconfigured** | Initial state, no resources allocated |
-| **Configured** | Publisher created but inactive |
-| **Active** | Timer running, publishing zero velocity at 10Hz |
-| **Deactivated** | Timer stopped, publisher exists but inactive |
-| **Finalized** | All resources cleaned up |
-
-**Lifecycle Transitions**:
-- `configure`: Creates publisher for `cmd_vel_zero`
-- `activate`: Starts 10Hz timer for publishing zero velocity
-- `deactivate`: Stops timer, publisher remains
-- `cleanup`: Destroys publisher and timer
-- `shutdown`: Emergency cleanup of all resources
 
 ### twist_mux
 
@@ -60,7 +39,7 @@ Third-party node from `twist_mux` package that arbitrates velocity commands base
 
 **Package**: `twist_mux`
 
-**Description**: Multiplexes velocity commands from multiple sources (joystick, web, navigation, AI) and forwards the highest-priority active command to the robot. Includes dead-man switch safety lock.
+**Description**: Multiplexes velocity commands from multiple sources (joystick, web, navigation) and forwards the highest-priority active command to the robot. Includes dead-man switch safety lock.
 
 #### Publishers
 
@@ -73,12 +52,10 @@ Third-party node from `twist_mux` package that arbitrates velocity commands base
 
 | Topic | Message Type | Description |
 |-------|--------------|-------------|
-| `cmd_vel_zero` | `geometry_msgs/Twist` | Zero velocity baseline (priority: 1) |
-| `cmd_vel_rosa` | `geometry_msgs/Twist` | AI assistant commands (priority: 5) |
 | `cmd_vel_nav` | `geometry_msgs/Twist` | Navigation stack commands (priority: 10) |
 | `cmd_vel_nipple` | `geometry_msgs/Twist` | Web interface joystick (priority: 99) |
 | `cmd_vel_joy` | `geometry_msgs/Twist` | Physical joystick commands (priority: 100) |
-| `dead_man_switch` | `std_msgs/Bool` | Safety lock, must be true for motion (priority: 200) |
+| `dead_man_switch` | `std_msgs/Bool` | Safety lock, blocks lower-priority inputs while true (priority: 200) |
 
 
 #### Parameters
@@ -91,8 +68,6 @@ Third-party node from `twist_mux` package that arbitrates velocity commands base
 
 | Input Name | Topic | Priority | Timeout (s) | Description |
 |------------|-------|----------|-------------|-------------|
-| `zero_velocity` | `cmd_vel_zero` | 1 | 0.1 | Safety baseline - always active |
-| `rosa` | `cmd_vel_rosa` | 5 | 0.2 | AI assistant generated commands |
 | `navigation` | `cmd_vel_nav` | 10 | 0.2 | Autonomous navigation from Nav2 |
 | `nipple` | `cmd_vel_nipple` | 99 | 0.2 | Browser-based virtual joystick |
 | `joystick` | `cmd_vel_joy` | 100 | 0.2 | Physical game controller (highest) |
@@ -101,13 +76,13 @@ Third-party node from `twist_mux` package that arbitrates velocity commands base
 
 | Lock Name | Topic | Priority | Timeout (s) | Description |
 |-----------|-------|----------|-------------|-------------|
-| `dead_man` | `dead_man_switch` | 200 | 0.0 | Safety switch - blocks all motion when false |
+| `dead_man` | `dead_man_switch` | 200 | 0.0 | Safety lock - blocks lower-priority inputs while true |
 
 **Priority Behavior**:
 - Higher priority values override lower priority commands
 - Commands timeout if not received within specified duration
-- Dead-man switch (priority 200) blocks ALL motion when inactive/false
-- Zero velocity (priority 1) ensures robot stops when all commands timeout
+- Dead-man lock (priority 200) blocks lower-priority inputs while `dead_man_switch` is `true`; nothing in the stack publishes it, so by default it stays open
+- When all inputs time out, `cmd_vel_out` goes silent; the cmd_vel watchdog of the Go2, Go2-W and Tita drivers then stops the base (see the idle-stop safety note above)
 
 ## Launch Files
 
@@ -121,7 +96,7 @@ Main system launcher that orchestrates all core robot components.
 
 #### What Gets Launched
 
-1. **Robot Description** (`bot_description`):
+1. **Robot Description** (`{robot_model}_pkg`):
    - Loads robot URDF/XACRO model from robot-specific package
    - Starts `robot_state_publisher` for TF publishing
    - Configured based on `robot_model` in `robot_config.yaml`
@@ -129,22 +104,17 @@ Main system launcher that orchestrates all core robot components.
 2. **Robot Hardware Interface** (`{robot_model}_pkg`):
    - Dynamically includes robot-specific launch file
    - Example: `go2_pkg/launch/robot_interface.launch.py` for Go2
-   - Launches hardware read/write nodes for robot communication
+   - Launches the robot's `robot_node` hardware interface and `robot_state_publisher`
 
 3. **Twist Multiplexer** (via `twist_mux.launch.py`):
    - Priority-based velocity command arbitration
-   - Zero velocity safety baseline
    - Dead-man switch integration
 
-4. **Joystick Interface** (`joystick_bot`):
-   - Game controller teleoperation
-   - Publishes to `cmd_vel_joy`
-   - Manages dead-man switch
-
-5. **ROSBridge WebSocket Server** (`rosbridge_server`):
-   - WebSocket bridge for browser-based control
-   - Enables web UI and remote monitoring
-   - Port: 9090 (default)
+> ℹ️ **Note**
+>
+> **rosbridge is not part of this launch file.** It used to be, and is now
+> [`rosbridge.launch.py`](#rosbridgelaunchpy) with its own container, so a crash
+> of the websocket bridge cannot take the rest of bringup down with it.
 
 #### Launch Arguments
 
@@ -154,7 +124,34 @@ Main system launcher that orchestrates all core robot components.
 
 #### Configuration Source
 
-The launch file reads [robot_config.yaml](../../../../robot_config.yaml) from workspace root:
+The launch file reads [robot_config.yaml](../../robot_config.yaml) from workspace root:
+
+### rosbridge.launch.py
+
+The WebSocket bridge the dashboard connects to. It runs in its own container
+(compose service `rosbridge`) rather than inside `bringup.launch.py`, so that a
+crash of the bridge cannot take the rest of the robot's bringup with it.
+
+**Path**: [launch/rosbridge.launch.py](launch/rosbridge.launch.py)
+
+**Description**: Includes `rosbridge_server`'s `rosbridge_websocket_launch.xml`
+with `cbor_compression: 'true'` (binary payloads instead of JSON, which matters
+for image and point-cloud topics) and `send_action_goals_in_new_thread: 'true'`
+(each action goal runs in its own thread, so a cancel is not stuck behind a running
+goal), in an empty namespace. Port 9090.
+
+It also registers an `OnProcessExit` handler that emits `Shutdown` when **any**
+of its nodes dies — `rosbridge_websocket` or `rosapi`. Without it, the container
+would keep running with a half-dead bridge; with it, the container's main
+process exits and Docker's `restart: always` brings it back.
+
+#### Launch Arguments
+
+None.
+
+```bash
+ros2 launch bot_bringup rosbridge.launch.py
+```
 
 ### twist_mux.launch.py
 
@@ -162,19 +159,13 @@ Launches the motion control subsystem with velocity arbitration.
 
 **Path**: [launch/twist_mux.launch.py](launch/twist_mux.launch.py)
 
-**Description**: Starts the twist_mux node for command arbitration and zero_vel_publisher for safety baseline.
+**Description**: Starts the twist_mux node for command arbitration. Idle-stop safety is handled per-robot by the driver's cmd_vel watchdog (see the idle-stop safety note above).
 
 #### What Gets Launched
 
 1. **twist_mux node**:
    - Multiplexes velocity commands from multiple sources
    - Configured via `config/twist_mux.yaml`
-   - Namespace-aware based on `robot_config.yaml`
-
-2. **zero_vel_publisher (Lifecycle Node)**:
-   - Publishes zero velocity at 10Hz
-   - Auto-configured and activated via lifecycle transitions
-   - Provides safety baseline
 
 #### Launch Arguments
 
@@ -197,19 +188,17 @@ Velocity command priority and timeout configuration.
 
 | Priority | Source | Use Case | Override Behavior |
 |----------|--------|----------|-------------------|
-| 1 | Zero Velocity | Safety baseline | Overridden by any active command |
-| 5 | AI Assistant (ROSA) | Autonomous tasks | Overridden by navigation and manual control |
 | 10 | Navigation (Nav2) | Autonomous navigation | Overridden by manual control |
 | 99 | Web Joystick | Remote manual control | Overridden only by physical joystick |
 | 100 | Physical Joystick | Direct manual control | Highest command priority |
-| 200 | Dead-Man Switch | Safety lock | Blocks ALL commands when false |
+| 200 | Dead-Man Switch | Safety lock | Blocks lower-priority commands while true |
 
 #### Timeout Behavior
 
 - If a command source stops publishing for longer than its timeout, it becomes inactive
 - The next highest-priority active source takes over
-- Zero velocity (priority 1) has shortest timeout (0.1s) to ensure quick activation
-- Dead-man switch has 0.0 timeout - immediately blocks motion when false
+- When no source is active, `cmd_vel_out` goes silent and the cmd_vel watchdog of the Go2, Go2-W and Tita drivers stops the base
+- Dead-man switch has 0.0 timeout - it never expires
 
 ## Topics
 
@@ -217,9 +206,8 @@ Velocity command priority and timeout configuration.
 
 | Topic | Message Type | Rate | Description |
 |-------|--------------|------|-------------|
-| `/{namespace}/cmd_vel_out` | `geometry_msgs/Twist` | Variable | Final arbitrated velocity command sent to robot hardware |
-| `/{namespace}/cmd_vel_zero` | `geometry_msgs/Twist` | 10 Hz | Zero velocity safety baseline |
-| `/{namespace}/twist_mux/diagnostics` | `diagnostic_msgs/DiagnosticArray` | 1 Hz | Diagnostic status of twist_mux inputs |
+| `/cmd_vel_out` | `geometry_msgs/Twist` | Variable | Final arbitrated velocity command sent to robot hardware |
+| `/twist_mux/diagnostics` | `diagnostic_msgs/DiagnosticArray` | 1 Hz | Diagnostic status of twist_mux inputs |
 
 ### Subscribed Topics
 
@@ -227,12 +215,10 @@ All velocity command inputs (subscribed by twist_mux):
 
 | Topic | Message Type | Priority | Timeout | Description |
 |-------|--------------|----------|---------|-------------|
-| `/{namespace}/cmd_vel_joy` | `geometry_msgs/Twist` | 100 | 0.2s | Physical joystick commands |
-| `/{namespace}/cmd_vel_nipple` | `geometry_msgs/Twist` | 99 | 0.2s | Web interface commands |
-| `/{namespace}/cmd_vel_nav` | `geometry_msgs/Twist` | 10 | 0.2s | Navigation stack commands |
-| `/{namespace}/cmd_vel_rosa` | `geometry_msgs/Twist` | 5 | 0.2s | AI assistant commands |
-| `/{namespace}/cmd_vel_zero` | `geometry_msgs/Twist` | 1 | 0.1s | Zero velocity baseline |
-| `/{namespace}/dead_man_switch` | `std_msgs/Bool` | 200 (lock) | 0.0s | Safety switch for motion enable |
+| `/cmd_vel_joy` | `geometry_msgs/Twist` | 100 | 0.2s | Physical joystick commands |
+| `/cmd_vel_nipple` | `geometry_msgs/Twist` | 99 | 0.2s | Web interface commands |
+| `/cmd_vel_nav` | `geometry_msgs/Twist` | 10 | 0.2s | Navigation stack commands |
+| `/dead_man_switch` | `std_msgs/Bool` | 200 (lock) | 0.0s | Safety lock, blocks motion while true |
 
 ## Services
 
@@ -240,15 +226,15 @@ None - This package provides launch orchestration and does not expose services d
 
 ## Transforms (TF)
 
-This package does not directly provide TF transforms. The `robot_state_publisher` launched from `bot_description` publishes the robot's kinematic tree.
+This package does not directly provide TF transforms. The `robot_state_publisher` launched from the robot package (`{robot_model}_pkg`) publishes the robot's kinematic tree.
 
 ### TF Listeners
 
-None directly, but launched nodes may listen to transforms from `bot_description`
+None directly, but launched nodes may listen to transforms from the robot package
 
 ### TF Broadcasters
 
-None directly - TF broadcasting handled by `robot_state_publisher` from `bot_description` package
+None directly - TF broadcasting handled by `robot_state_publisher` from the robot package (`{robot_model}_pkg`)
 
 ## Integration with Other Packages
 
@@ -256,9 +242,8 @@ None directly - TF broadcasting handled by `robot_state_publisher` from `bot_des
 
 | Package | Purpose |
 |---------|---------|
-| `bot_description` | Robot URDF/XACRO models and robot_state_publisher |
+| `{robot_model}_pkg` | Robot URDF/XACRO models and robot_state_publisher |
 | `{robot_model}_pkg` | Robot-specific hardware interface (e.g., go2_pkg, tita_pkg) |
-| `joystick_bot` | Controller interface and dead-man switch |
 | `rosbridge_server` | WebSocket bridge for web interface |
 | `twist_mux` | Velocity command multiplexing (third-party) |
 
@@ -270,7 +255,7 @@ The bringup system dynamically loads robot packages based on configuration:
 ```yaml
 # robot_config.yaml
 robot_configuration:
-  robot_model: "go2"  # Options: "go2", "tita", "g1", "custom_robot"
+  robot_model: "go2"  # Options: "go2", "go2w", "g1", "tita" or your own model (e.g. "your_robot")
 ```
 
 **Loading Logic**:
@@ -288,44 +273,43 @@ Robot-specific packages must publish these topics for full integration:
 
 | Topic | Message Type | Required | Description |
 |-------|--------------|----------|-------------|
-| `/{namespace}/odom` | `nav_msgs/Odometry` | Yes | Robot odometry for navigation |
-| `/{namespace}/imu` | `sensor_msgs/Imu` | Yes | IMU data for localization |
-| `/{namespace}/joint_states` | `sensor_msgs/JointState` | Yes | Joint states for robot_state_publisher |
-| `/{namespace}/battery` | `sensor_msgs/BatteryState` | Yes | Battery status and charge level |
+| `/odom` | `nav_msgs/Odometry` | Yes | Robot odometry for navigation |
+| `imu/data` | `sensor_msgs/Imu` | Yes | IMU data for localization |
+| `/joint_states` | `sensor_msgs/JointState` | Yes | Joint states for robot_state_publisher |
+| `/battery` | `sensor_msgs/BatteryState` | Yes | Battery status and charge level |
 
 And subscribe to:
 
 | Topic | Message Type | Description |
 |-------|--------------|-------------|
-| `/{namespace}/cmd_vel` | `geometry_msgs/Twist` | Final velocity commands from twist_mux |
+| `cmd_vel_out` | `geometry_msgs/Twist` | Final velocity commands from twist_mux |
 
 
 ## Directory Structure
 
 ```
 bot_bringup/
-├── bot_bringup/
-│   └── __init__.py                # Python package marker
-│
-├── launch/
-│   ├── bringup.launch.py          # Main system launcher
-│   └── twist_mux.launch.py        # Motion control subsystem launcher
-│
-├── config/
-│   └── twist_mux.yaml             # Velocity command priorities and timeouts
-│
-├── scripts/
-│   └── zero_vel_publisher.py      # Safety zero velocity publisher node
-│
-├── CMakeLists.txt                 # Build configuration
-├── package.xml                    # Package manifest
-└── README.md                      # This file
+├── bot_bringup/                          # Python package marker
+│   └── __init__.py
+├── config/                               # Package configurations
+│   └── twist_mux.yaml                    # Velocity command priorities and timeouts
+├── include/                              # Header files (C++)
+│   └── .gitkeep                          # Preserves empty folder in Git
+├── launch/                               # Launch files
+│   ├── bringup.launch.py                 # Main system launch file
+│   ├── rosbridge.launch.py               # WebSocket bridge (own container)
+│   └── twist_mux.launch.py               # Motion control subsystem launch file
+├── src/                                  # Source code (C++)
+│   └── .gitkeep                          # Preserves empty folder in Git
+├── CMakeLists.txt                        # Build configuration
+├── package.xml                           # Package manifest
+└── README.md                             # This file
 ```
 
 ---
 
-<p align="center">Made with ❤️ in Brazil</p>
+<p align="center">Made with 💜 in Brazil</p>
 
 <p align="right">
-  <img src="https://cdn.prod.website-files.com/672ed723fbdc1589fa127239/67522c0342667cac3a16a994_Bot%20icon%20(1).png" alt="Bot icon" width="110">
+  <img src="../../../docs/images/brand/icon.png" width="110">
 </p>

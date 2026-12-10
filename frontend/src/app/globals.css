@@ -19,6 +19,12 @@ html, body {
   padding: 0;
   height: 100%;
   width: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  /* Prevent pull-to-refresh / rubber-banding while driving the robot */
+  overscroll-behavior-y: none;
 }
 
 html {
@@ -37,7 +43,7 @@ body {
     var(--theme-primary-darkest, #0F0919) 0%, 
     color-mix(in srgb, var(--theme-primary-darkest, #0F0919) 94%, var(--theme-primary, #821db7) 6%) 100%
   );
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 /* Estilos para light mode */
@@ -117,6 +123,29 @@ body {
 
 .dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background-color: var(--theme-accent, #B388FF);
+}
+
+/* Elements that scroll a whole page (PAGE_SCROLL_CLASS in
+   robot-command-bar.tsx), while the command bar is docked right, reach into
+   its lane, so their scrollbar sits at the window's edge, outside the bar, and
+   pad their content back out of the lane. They declare their own padding on
+   that side in --page-scroll-padding, and how far their parents' padding keeps
+   them from the lane in --page-scroll-inset; both are added back. `width:
+   auto` because a `w-full` box doesn't grow with a negative margin. Docked
+   left or at the bottom, the scrollbar already stays on the right, clear of
+   the bar. */
+.page-scroll {
+  transition: margin 300ms, padding 300ms;
+}
+
+@media (min-width: 1280px) {
+  html[data-command-dock='right'] .page-scroll {
+    width: auto;
+    margin-right: calc(-1 * (var(--command-rail-gutter, 0px) + var(--page-scroll-inset, 0px)));
+    padding-right: calc(
+      var(--command-rail-gutter, 0px) + var(--page-scroll-inset, 0px) + var(--page-scroll-padding, 0px)
+    );
+  }
 }
 
 @layer utilities {
@@ -289,7 +318,7 @@ body {
   top: 0 !important;
   left: 0 !important;
   width: 100vw !important;
-  height: 100vh !important;
+  height: 100dvh !important;
   z-index: 9999 !important;
   margin: 0 !important;
   padding: 0 !important;

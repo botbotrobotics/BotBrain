@@ -2,9 +2,9 @@
 <package format="3">
   <name>bot_state_machine</name>
   <version>0.0.0</version>
-  <description>The .. package</description>
-  <maintainer email="wserrantola@botbot.bot">Wenderson</maintainer>
-  <license>TODO</license>
+  <description>Lifecycle state machine that brings up and supervises the BotBrain nodes</description>
+  <maintainer email="placeholder@example.invalid">BotBot</maintainer>
+  <license>AGPL-3.0-only</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 

@@ -1,0 +1,15 @@
+# Adjust YOLO confidence, class filter, enable state, tracking or upload at runtime.
+# command selects what to edit: 1 conf, 2 classes, 3 enable/disable inference,
+# 4 tracking, 5 uploader
+int32 command
+# new confidence threshold, range 0.0 to 1.0
+float32 conf
+# class names to keep; empty list means all classes
+string[] classes
+# used when command is 3, 4 or 5: true enables, false disables
+bool value
+---
+bool success
+string message
+# COCO ids actually applied; empty means all classes
+int32[] applied_classes

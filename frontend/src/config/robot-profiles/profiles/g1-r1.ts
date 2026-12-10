@@ -2,7 +2,7 @@ import { RobotProfile } from '../types';
 
 export const G1R1Profile: RobotProfile = {
   id: 'g1-r1',
-  name: 'G1-R1',
+  name: 'G1',
   manufacturer: 'Unitree',
   model: 'G1',
   description: 'Unitree G1 humanoid robot with advanced bipedal locomotion and manipulation capabilities',
@@ -11,7 +11,6 @@ export const G1R1Profile: RobotProfile = {
 
   capabilities: {
     hasCamera: true,
-    hasThermalCamera: false,
     hasLidar: true,
     hasArm: true,
     hasGripper: true,
@@ -47,8 +46,6 @@ export const G1R1Profile: RobotProfile = {
     camera: 'compressed_camera',
     sportModeState: 'lf/sportmodestate',
     robotStatus: 'robot_status',
-    thermal: 'viz/camcam/thermal/compressed_image',
-    rgb: 'viz/camcam/rgb/compressed_image',
     goalPose: 'goal_pose',
     cancelGoal: 'cancel_goal',
     diagnostics: 'diagnostic_stats',
@@ -62,7 +59,6 @@ export const G1R1Profile: RobotProfile = {
     pose: 'pose',
     mode: 'mode',
     talk: 'talk',
-    delivery: 'delivery_control',
   },
 
   defaultSettings: {

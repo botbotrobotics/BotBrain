@@ -10,15 +10,22 @@ export default function useElementWidth(
   containerRef: React.RefObject<HTMLElement | null>
 ): number {
   const [width, setWidth] = useState<number>(0);
+  const [element, setElement] = useState<HTMLElement | null>(null);
+
+  // O elemento pode montar depois do primeiro render (ex.: atrás de um early
+  // return de "robô offline") ou ser trocado; acompanha o nó atual do ref.
+  useEffect(() => {
+    if (containerRef.current !== element) setElement(containerRef.current);
+  });
 
   useEffect(() => {
-    const checkWidth = () => {
-      if (containerRef.current) setWidth(containerRef.current.clientWidth);
-    };
+    if (!element) return;
+    const checkWidth = () => setWidth(element.clientWidth);
     const observer = new ResizeObserver(checkWidth);
-    if (containerRef.current) observer.observe(containerRef.current);
+    observer.observe(element);
     checkWidth();
     return () => observer.disconnect();
-  }, [containerRef]);
+  }, [element]);
+
   return width;
 }

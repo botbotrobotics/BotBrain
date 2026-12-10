@@ -53,19 +53,16 @@ else
         # === Step 2a: Modify the connection's IPv4 settings ===
         echo "Modifying connection '$CONNECTION_NAME' with new IP: $IP..."
 
-        # Set the IPv4 method to manual (static IP)
-        sudo nmcli connection modify "$CONNECTION_NAME" ipv4.method manual
-
-        # Set the new IP address and netmask
-        sudo nmcli connection modify "$CONNECTION_NAME" ipv4.addresses "$IP/16"
-
-        # Set the new gateway
-        sudo nmcli connection modify "$CONNECTION_NAME" ipv4.gateway "$GATEWAY"
+        # Static IP, address and gateway in one call: NetworkManager rejects
+        # 'manual' on its own while the profile has no address yet (fresh install)
+        sudo nmcli connection modify "$CONNECTION_NAME" ipv4.method manual ipv4.addresses "$IP/16" ipv4.gateway "$GATEWAY"
 
         # === Step 3a: Reapply the connection to make changes take effect ===
         echo "Reapplying connection '$CONNECTION_NAME' to activate the new settings."
-        sudo nmcli connection up "$CONNECTION_NAME"
-
-        echo "Interface $IFACE has been reconfigured successfully."
+        if sudo nmcli connection up "$CONNECTION_NAME"; then
+            echo "Interface $IFACE has been reconfigured successfully."
+        else
+            echo "Error: could not bring up '$CONNECTION_NAME' on $IFACE with $IP."
+        fi
     fi
 fi

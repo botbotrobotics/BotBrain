@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import * as ROSLIB from 'roslib';
 import {
   Wifi,
@@ -26,6 +26,7 @@ import { useWifiRadio } from '@/hooks/ros/useWifiRadio';
 import useNetworkModeStatus from '@/hooks/ros/useNetworkModeStatus';
 import { useNotifications } from '@/contexts/NotificationsContext';
 import { useRobotConnection } from '@/contexts/RobotConnectionContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { WifiNetwork, WifiAuthType, signalToBars } from '@/types/WifiControl';
 
 interface ConnectionDialogProps {
@@ -36,6 +37,7 @@ interface ConnectionDialogProps {
 }
 
 function ConnectionDialog({ network, onConnect, onCancel, isConnecting }: ConnectionDialogProps) {
+  const { t } = useLanguage();
   const [psk, setPsk] = useState('');
   const [identity, setIdentity] = useState('');
   const [password, setPassword] = useState('');
@@ -56,13 +58,13 @@ function ConnectionDialog({ network, onConnect, onCancel, isConnecting }: Connec
     <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
       <div className="bg-white dark:bg-botbot-dark rounded-lg shadow-xl p-6 max-w-md w-full">
         <h3 className="text-lg font-semibold text-gray-800 dark:text-white mb-4">
-          Connect to {network.ssid}
+          {t('health', 'wifiConnectTo').replace('{name}', network.ssid)}
         </h3>
 
         {network.security === WifiAuthType.PSK && (
           <div className="mb-4">
             <label className="block text-sm text-gray-600 dark:text-gray-400 mb-2">
-              Password
+              {t('health', 'wifiPassword')}
             </label>
             <input
               type="password"
@@ -71,7 +73,7 @@ function ConnectionDialog({ network, onConnect, onCancel, isConnecting }: Connec
               className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg
                        bg-white dark:bg-botbot-darker text-gray-800 dark:text-white
                        focus:outline-none focus:ring-2 focus:ring-violet-500"
-              placeholder="Enter WiFi password"
+              placeholder={t('health', 'wifiPasswordPlaceholder')}
               autoFocus
             />
           </div>
@@ -81,7 +83,7 @@ function ConnectionDialog({ network, onConnect, onCancel, isConnecting }: Connec
           <>
             <div className="mb-4">
               <label className="block text-sm text-gray-600 dark:text-gray-400 mb-2">
-                Username
+                {t('health', 'wifiUsername')}
               </label>
               <input
                 type="text"
@@ -90,13 +92,13 @@ function ConnectionDialog({ network, onConnect, onCancel, isConnecting }: Connec
                 className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg
                          bg-white dark:bg-botbot-darker text-gray-800 dark:text-white
                          focus:outline-none focus:ring-2 focus:ring-violet-500"
-                placeholder="Enter username"
+                placeholder={t('health', 'wifiUsernamePlaceholder')}
                 autoFocus
               />
             </div>
             <div className="mb-4">
               <label className="block text-sm text-gray-600 dark:text-gray-400 mb-2">
-                Password
+                {t('health', 'wifiPassword')}
               </label>
               <input
                 type="password"
@@ -105,7 +107,7 @@ function ConnectionDialog({ network, onConnect, onCancel, isConnecting }: Connec
                 className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg
                          bg-white dark:bg-botbot-darker text-gray-800 dark:text-white
                          focus:outline-none focus:ring-2 focus:ring-violet-500"
-                placeholder="Enter password"
+                placeholder={t('health', 'wifiEnterPassword')}
               />
             </div>
           </>
@@ -121,7 +123,7 @@ function ConnectionDialog({ network, onConnect, onCancel, isConnecting }: Connec
                        focus:ring-violet-500"
             />
             <span className="text-sm text-gray-600 dark:text-gray-400">
-              Save network for automatic connection
+              {t('health', 'wifiSaveProfile')}
             </span>
           </label>
         </div>
@@ -133,7 +135,7 @@ function ConnectionDialog({ network, onConnect, onCancel, isConnecting }: Connec
             className="px-4 py-2 text-gray-600 dark:text-gray-400 hover:text-gray-800
                      dark:hover:text-white transition-colors disabled:opacity-50"
           >
-            Cancel
+            {t('common', 'cancel')}
           </button>
           <button
             onClick={handleConnect}
@@ -146,12 +148,12 @@ function ConnectionDialog({ network, onConnect, onCancel, isConnecting }: Connec
             {isConnecting ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Connecting...
+                {t('health', 'wifiConnecting')}
               </>
             ) : (
               <>
                 <Wifi className="w-4 h-4" />
-                Connect
+                {t('health', 'wifiConnect')}
               </>
             )}
           </button>
@@ -181,6 +183,7 @@ function SignalBars({ bars }: { bars: number }) {
 
 export function WifiControlPanel() {
   const { dispatch } = useNotifications();
+  const { t } = useLanguage();
   const networkStatus = useNetworkModeStatus();
   const { connection } = useRobotConnection();
   const { networks, isScanning, error: scanError, scanNetworks } = useWifiNetworks();
@@ -188,18 +191,29 @@ export function WifiControlPanel() {
   const {
     isToggling,
     savedNetworks,
-    fourGStatus,
     error: radioError,
     toggleWifiRadio,
-    getSavedNetworks,
-    check4GStatus,
-    updateNetworkStatus
+    getSavedNetworks
   } = useWifiRadio();
   const [wifiEnabled, setWifiEnabled] = useState(true); // Default to true, will be updated on mount
   const [selectedNetwork, setSelectedNetwork] = useState<WifiNetwork | null>(null);
   const [showSavedNetworks, setShowSavedNetworks] = useState(false);
   const [connectingSavedNetwork, setConnectingSavedNetwork] = useState<string | null>(null);
   const [forgettingNetwork, setForgettingNetwork] = useState<string | null>(null);
+
+  // Latest connection state for use inside long-running async handlers
+  const connectionOnlineRef = useRef(connection.online);
+  useEffect(() => {
+    connectionOnlineRef.current = connection.online;
+  }, [connection.online]);
+
+  // Mode 'wifi'/'hotspot' proves the radio is on. Never infer "off" from
+  // other modes — the radio can be enabled without being associated.
+  useEffect(() => {
+    if (networkStatus.mode === 'wifi' || networkStatus.mode === 'hotspot') {
+      setWifiEnabled(true);
+    }
+  }, [networkStatus.mode]);
 
   // Load initial data and refresh when robot connection changes
   useEffect(() => {
@@ -245,18 +259,11 @@ export function WifiControlPanel() {
         } catch (err) {
           // Silently ignore saved networks errors during initial load
         }
-
-        try {
-          if (mounted) {
-            await check4GStatus();
-          }
-        } catch (err) {
-          // Silently ignore 4G status errors during initial load
-          // These are handled in the hook and displayed in the UI if needed
-        }
       };
 
-      // Immediate load when robot is connected
+      // Immediate load when robot is connected; network status refresh is
+      // deduped against the on-connect fetch in useNetworkModeStatus
+      networkStatus.refresh();
       loadData();
 
       return () => {
@@ -265,85 +272,79 @@ export function WifiControlPanel() {
     }
   }, [wifiEnabled, connection.online]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Auto-refresh network list every 15 seconds when connected
-  useEffect(() => {
-    if (!wifiEnabled || !connection.online) return;
-
-    const interval = setInterval(async () => {
-      try {
-        // Refresh available networks silently
-        await scanNetworks(false);
-      } catch (err) {
-        // Silently ignore scan errors during auto-refresh
-      }
-
-      try {
-        // Refresh saved networks silently
-        await getSavedNetworks();
-      } catch (err) {
-        // Silently ignore saved networks errors during auto-refresh
-      }
-
-      try {
-        // Refresh 4G status
-        await check4GStatus();
-      } catch (err) {
-        // Silently ignore 4G status errors during auto-refresh
-      }
-    }, 15000); // Refresh every 15 seconds for better responsiveness
-
-    return () => clearInterval(interval);
-  }, [wifiEnabled, connection.online]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const handleWifiToggle = async () => {
     const newState = !wifiEnabled;
+    // Hotspot runs on the same radio — disabling it also drops the bridge
+    const disablingOverWifi =
+      !newState && (networkStatus.mode === 'wifi' || networkStatus.mode === 'hotspot');
+
+    if (disablingOverWifi && !confirm(t('health', 'wifiConfirmDisable'))) {
+      return;
+    }
+
+    // Optimistic flip: if the radio takes the bridge down with it, the
+    // service response never arrives
+    if (disablingOverWifi) {
+      setWifiEnabled(false);
+    }
 
     try {
       // Call the service to toggle WiFi radio
-      const success = await toggleWifiRadio(newState);
+      const result = await toggleWifiRadio(newState);
+      setWifiEnabled(result.enabled);
 
-      if (success) {
-        setWifiEnabled(newState);
-
-        dispatch({
-          type: 'ADD_NOTIFICATION',
-          payload: {
-            title: 'WiFi Radio',
-            type: 'success',
-            message: `WiFi ${newState ? 'enabled' : 'disabled'} successfully`
-          }
-        });
-
-        if (newState) {
-          // If turning on WiFi, wait a bit then scan for networks
-          setTimeout(async () => {
-            try {
-              await scanNetworks(true);
-              await getSavedNetworks();
-            } catch (err) {
-              console.error('Failed to scan after WiFi enable:', err);
-            }
-          }, 2000);
-        }
-      } else {
-        // Service call succeeded but returned false
-        dispatch({
-          type: 'ADD_NOTIFICATION',
-          payload: {
-            title: 'WiFi Radio',
-            type: 'error',
-            message: 'WiFi toggle failed - check robot WiFi hardware'
-          }
-        });
-      }
-    } catch (err) {
-      console.error('WiFi toggle error:', err);
       dispatch({
         type: 'ADD_NOTIFICATION',
         payload: {
-          title: 'WiFi Radio',
+          title: t('health', 'wifiRadioTitle'),
+          type: 'success',
+          message: result.enabled ? t('health', 'wifiEnabled') : t('health', 'wifiDisabled')
+        }
+      });
+
+      if (result.enabled) {
+        // If turning on WiFi, wait a bit then scan and refresh status
+        setTimeout(async () => {
+          try {
+            await scanNetworks(true);
+            await getSavedNetworks();
+            await networkStatus.refresh();
+          } catch (err) {
+            console.error('Failed to scan after WiFi enable:', err);
+          }
+        }, 2000);
+      } else {
+        networkStatus.refresh();
+      }
+    } catch (err) {
+      console.error('WiFi toggle error:', err);
+
+      const timedOut = err instanceof Error && err.message === 'Service timeout';
+      if (disablingOverWifi && (timedOut || !connectionOnlineRef.current)) {
+        // The radio went down and took the connection with it — the command
+        // almost certainly worked, so keep the optimistic state
+        dispatch({
+          type: 'ADD_NOTIFICATION',
+          payload: {
+            title: t('health', 'wifiRadioTitle'),
+            type: 'info',
+            message: t('health', 'wifiDisabledLostConnection')
+          }
+        });
+        return;
+      }
+
+      if (disablingOverWifi) {
+        // Genuine failure while still connected — revert the optimistic flip
+        setWifiEnabled(true);
+        networkStatus.refresh();
+      }
+      dispatch({
+        type: 'ADD_NOTIFICATION',
+        payload: {
+          title: t('health', 'wifiRadioTitle'),
           type: 'error',
-          message: `Failed to ${newState ? 'enable' : 'disable'} WiFi`
+          message: newState ? t('health', 'wifiToggleFailedOn') : t('health', 'wifiToggleFailedOff')
         }
       });
     }
@@ -352,6 +353,7 @@ export function WifiControlPanel() {
   const handleScan = async () => {
     try {
       console.log('Starting network scan...');
+      networkStatus.refresh(); // never rejects; updates status alongside the scan
       const foundNetworks = await scanNetworks(true);
       console.log('Scan complete, found networks:', foundNetworks);
 
@@ -359,18 +361,20 @@ export function WifiControlPanel() {
         dispatch({
           type: 'ADD_NOTIFICATION',
           payload: {
-            title: 'Network Scan',
+            title: t('health', 'wifiScanTitle'),
             type: 'success',
-            message: `Found ${foundNetworks.length} network${foundNetworks.length > 1 ? 's' : ''}`
+            message: foundNetworks.length === 1
+              ? t('health', 'wifiFoundOne')
+              : t('health', 'wifiFoundMany').replace('{count}', String(foundNetworks.length))
           }
         });
       } else {
         dispatch({
           type: 'ADD_NOTIFICATION',
           payload: {
-            title: 'Network Scan',
+            title: t('health', 'wifiScanTitle'),
             type: 'info',
-            message: 'No networks found. Make sure WiFi is enabled on the robot.'
+            message: t('health', 'wifiNoNetworksHint')
           }
         });
       }
@@ -379,9 +383,9 @@ export function WifiControlPanel() {
       dispatch({
         type: 'ADD_NOTIFICATION',
         payload: {
-          title: 'Network Scan',
+          title: t('health', 'wifiScanTitle'),
           type: 'error',
-          message: scanError || 'Failed to scan networks. Check robot connection.'
+          message: scanError || t('health', 'wifiScanFailed')
         }
       });
     }
@@ -398,9 +402,9 @@ export function WifiControlPanel() {
       dispatch({
         type: 'ADD_NOTIFICATION',
         payload: {
-          title: 'WiFi Connection',
+          title: t('health', 'wifiConnectionTitle'),
           type: 'success',
-          message: `Connected to ${network.ssid}`
+          message: t('health', 'wifiConnectedTo').replace('{name}', network.ssid)
         }
       });
 
@@ -408,16 +412,16 @@ export function WifiControlPanel() {
 
       // Update network status after connection
       setTimeout(() => {
-        updateNetworkStatus();
+        networkStatus.refresh();
         getSavedNetworks();
       }, 2000);
     } catch (err) {
       dispatch({
         type: 'ADD_NOTIFICATION',
         payload: {
-          title: 'WiFi Connection',
+          title: t('health', 'wifiConnectionTitle'),
           type: 'error',
-          message: connectionError || `Failed to connect to ${network.ssid}`
+          message: connectionError || t('health', 'wifiConnectFailed').replace('{name}', network.ssid)
         }
       });
     }
@@ -428,7 +432,7 @@ export function WifiControlPanel() {
     try {
       // For saved networks, the credentials are already stored on the robot
       // We only need to send the SSID - the robot will use the saved credentials
-      // This matches the ROS2 service call: ros2 service call /connect_wifi bot_jetson_stats_interfaces/srv/ConnectWifi "{ssid: 'networkName'}"
+      // This matches the ROS2 service call: ros2 service call /connect_wifi bot_custom_interfaces/srv/ConnectWifi "{ssid: 'networkName'}"
 
       if (!connection.ros || !connection.online) {
         throw new Error('Not connected to robot');
@@ -437,7 +441,7 @@ export function WifiControlPanel() {
       const service = new ROSLIB.Service({
         ros: connection.ros,
         name: '/connect_wifi',
-        serviceType: 'bot_jetson_stats_interfaces/srv/ConnectWifi'
+        serviceType: 'bot_custom_interfaces/srv/ConnectWifi'
       });
 
       // Only send the SSID for saved networks - robot will auto-connect with saved credentials
@@ -468,15 +472,15 @@ export function WifiControlPanel() {
       dispatch({
         type: 'ADD_NOTIFICATION',
         payload: {
-          title: 'WiFi Connection',
+          title: t('health', 'wifiConnectionTitle'),
           type: 'success',
-          message: `Connected to ${networkName}`
+          message: t('health', 'wifiConnectedTo').replace('{name}', networkName)
         }
       });
 
       // Update network status after connection attempt
       setTimeout(() => {
-        updateNetworkStatus();
+        networkStatus.refresh();
         scanNetworks(false); // Refresh network list
         setConnectingSavedNetwork(null);
       }, 3000);
@@ -484,9 +488,9 @@ export function WifiControlPanel() {
       dispatch({
         type: 'ADD_NOTIFICATION',
         payload: {
-          title: 'WiFi Connection',
+          title: t('health', 'wifiConnectionTitle'),
           type: 'error',
-          message: `Failed to connect to ${networkName}. The saved profile may be outdated.`
+          message: t('health', 'wifiSavedConnectFailed').replace('{name}', networkName)
         }
       });
       setConnectingSavedNetwork(null);
@@ -495,7 +499,7 @@ export function WifiControlPanel() {
 
   const handleForgetNetwork = async (networkName: string) => {
     // Confirm before forgetting
-    if (!confirm(`Are you sure you want to forget the network "${networkName}"? You'll need to re-enter the password to connect again.`)) {
+    if (!confirm(t('health', 'wifiConfirmForget').replace('{name}', networkName))) {
       return;
     }
 
@@ -509,7 +513,7 @@ export function WifiControlPanel() {
       const service = new ROSLIB.Service({
         ros: connection.ros,
         name: '/forget_network',
-        serviceType: 'bot_jetson_stats_interfaces/srv/ForgetNetwork'
+        serviceType: 'bot_custom_interfaces/srv/ForgetNetwork'
       });
 
       const request = { ssid: networkName };
@@ -533,9 +537,9 @@ export function WifiControlPanel() {
       dispatch({
         type: 'ADD_NOTIFICATION',
         payload: {
-          title: 'Network Forgotten',
+          title: t('health', 'wifiForgottenTitle'),
           type: 'success',
-          message: `Successfully removed ${networkName} from saved networks`
+          message: t('health', 'wifiForgottenMessage').replace('{name}', networkName)
         }
       });
 
@@ -545,9 +549,9 @@ export function WifiControlPanel() {
       dispatch({
         type: 'ADD_NOTIFICATION',
         payload: {
-          title: 'Forget Network',
+          title: t('health', 'wifiForgetTitle'),
           type: 'error',
-          message: `Failed to forget ${networkName}`
+          message: t('health', 'wifiForgetFailed').replace('{name}', networkName)
         }
       });
     } finally {
@@ -567,36 +571,6 @@ export function WifiControlPanel() {
     }
   };
 
-  const parseNetworkInfo = () => {
-    // Parse 4G status for IP address information
-    let wifiIp = '';
-    let fourGIp = '';
-    let fourGActive = false;
-
-    if (fourGStatus) {
-      const isUp = fourGStatus.includes('UP');
-      const ipMatch = fourGStatus.match(/(\d+\.\d+\.\d+\.\d+)/);
-
-      // Determine if this is WiFi or 4G based on interface name or context
-      if (fourGStatus.toLowerCase().includes('wlan') || fourGStatus.toLowerCase().includes('wifi')) {
-        wifiIp = ipMatch ? ipMatch[1] : '';
-      } else if (fourGStatus.toLowerCase().includes('wwan') || fourGStatus.toLowerCase().includes('4g') || fourGStatus.toLowerCase().includes('lte')) {
-        fourGActive = isUp;
-        fourGIp = ipMatch ? ipMatch[1] : '';
-      } else if (isUp && ipMatch) {
-        // If we can't determine the type, assume it's WiFi if we're connected to WiFi
-        if (networkStatus?.mode === 'wifi') {
-          wifiIp = ipMatch[1];
-        } else {
-          fourGIp = ipMatch[1];
-        }
-      }
-    }
-
-    return { wifiIp, fourGIp, fourGActive };
-  };
-
-  const networkInfo = parseNetworkInfo();
   const currentNetwork = networkStatus?.ssid || '';
   const isConnected = networkStatus?.mode === 'wifi' && currentNetwork;
 
@@ -605,7 +579,7 @@ export function WifiControlPanel() {
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
           <WifiIcon className="w-5 h-5 text-violet-600 dark:text-violet-400" />
-          <h2 className="text-lg font-semibold text-gray-800 dark:text-white">WiFi Settings</h2>
+          <h2 className="text-lg font-semibold text-gray-800 dark:text-white">{t('health', 'wifiSettings')}</h2>
         </div>
         <div className="flex items-center gap-3">
           <button
@@ -613,7 +587,7 @@ export function WifiControlPanel() {
             disabled={isScanning || !wifiEnabled}
             className="p-2 text-gray-600 dark:text-gray-400 hover:text-violet-600
                      dark:hover:text-violet-400 transition-colors disabled:opacity-50"
-            title="Scan for networks"
+            title={t('health', 'wifiScan')}
           >
             <RefreshCw className={`w-4 h-4 ${isScanning ? 'animate-spin' : ''}`} />
           </button>
@@ -631,37 +605,42 @@ export function WifiControlPanel() {
             )}
             <div>
               <p className="text-sm font-medium text-gray-800 dark:text-white">
-                {isConnected ? currentNetwork : 'Not Connected'}
+                {isConnected ? currentNetwork : t('health', 'wifiNotConnected')}
               </p>
               {networkStatus?.mode && (
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                  Mode: {networkStatus.mode}
+                  {t('health', 'wifiMode').replace('{mode}', networkStatus.mode)}
+                </p>
+              )}
+              {networkStatus.lastUpdated && (
+                <p className="text-xs text-gray-400 dark:text-gray-500">
+                  {t('health', 'wifiUpdated').replace('{time}', networkStatus.lastUpdated.toLocaleTimeString())}
                 </p>
               )}
             </div>
           </div>
           <div className="flex items-center gap-4">
             {/* WiFi IP Address */}
-            {isConnected && networkInfo.wifiIp && (
+            {isConnected && networkStatus.ip && (
               <div className="flex items-center gap-2">
                 <Network className="w-4 h-4 text-green-500" />
                 <span className="text-xs text-gray-600 dark:text-gray-400">
-                  IP: {networkInfo.wifiIp}
+                  IP: {networkStatus.ip}
                 </span>
               </div>
             )}
             {/* 4G Status */}
-            {networkInfo.fourGActive && (
+            {networkStatus.mode === '4g' && (
               <div className="flex items-center gap-2">
                 <Smartphone className="w-4 h-4 text-blue-500" />
                 <span className="text-xs text-gray-600 dark:text-gray-400">
-                  4G: {networkInfo.fourGIp || 'Active'}
+                  4G: {networkStatus.interface || t('health', 'active')}{networkStatus.ip ? ` (${networkStatus.ip})` : ''}
                 </span>
               </div>
             )}
             <div className="flex items-center gap-2">
               <span className="text-sm text-gray-600 dark:text-gray-400">
-                WiFi {wifiEnabled ? 'Enabled' : 'Disabled'}
+                {wifiEnabled ? t('health', 'wifiEnabled') : t('health', 'wifiDisabled')}
               </span>
               <button
                 onClick={handleWifiToggle}
@@ -669,8 +648,8 @@ export function WifiControlPanel() {
                 className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors
                           ${wifiEnabled ? 'bg-violet-600' : 'bg-gray-300 dark:bg-gray-600'}
                           ${isToggling || !connection.online ? 'opacity-50 cursor-not-allowed' : ''}`}
-                title={!connection.online ? 'Connect to robot to toggle WiFi' :
-                       wifiEnabled ? 'Click to disable WiFi' : 'Click to enable WiFi'}
+                title={!connection.online ? t('health', 'wifiToggleNeedsRobot') :
+                       wifiEnabled ? t('health', 'wifiClickToDisable') : t('health', 'wifiClickToEnable')}
               >
                 {isToggling ? (
                   <Loader2 className="absolute left-1/2 -translate-x-1/2 w-3 h-3 animate-spin text-white" />
@@ -692,7 +671,7 @@ export function WifiControlPanel() {
           <div className="flex items-center gap-2">
             <WifiOff className="w-4 h-4 text-gray-500 dark:text-gray-400" />
             <p className="text-sm text-gray-600 dark:text-gray-400">
-              WiFi is disabled. Enable WiFi to scan for networks and manage connections.
+              {t('health', 'wifiOffMessage')}
             </p>
           </div>
         </div>
@@ -703,12 +682,12 @@ export function WifiControlPanel() {
         <div className="mb-4">
           <div className="flex items-center justify-between mb-2">
             <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">
-              Available Networks
+              {t('health', 'wifiAvailableNetworks')}
             </h3>
             {scanError && (
               <span className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1">
                 <AlertCircle className="w-3 h-3" />
-                Scan error
+                {t('health', 'wifiScanError')}
               </span>
             )}
           </div>
@@ -749,14 +728,14 @@ export function WifiControlPanel() {
                                dark:hover:bg-violet-900/30 transition-colors
                                disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      Connect
+                      {t('health', 'wifiConnect')}
                     </button>
                   )}
                 </div>
               ))
             ) : (
               <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-4">
-                No networks found
+                {t('health', 'wifiNoNetworks')}
               </p>
             )}
           </div>
@@ -780,7 +759,7 @@ export function WifiControlPanel() {
             }}
             className="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300"
           >
-            Saved Networks ({savedNetworks.length})
+            {t('health', 'wifiSavedNetworks').replace('{count}', String(savedNetworks.length))}
             {showSavedNetworks ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </button>
           {showSavedNetworks && (
@@ -795,7 +774,7 @@ export function WifiControlPanel() {
               }}
               className="p-1 text-gray-600 dark:text-gray-400 hover:text-violet-600
                        dark:hover:text-violet-400 transition-colors"
-              title="Refresh saved networks"
+              title={t('health', 'wifiRefreshSaved')}
             >
               <RefreshCw className="w-3 h-3" />
             </button>
@@ -812,7 +791,7 @@ export function WifiControlPanel() {
                       <Wifi className="w-3 h-3" />
                       <span>{network}</span>
                       {networkStatus?.ssid === network && (
-                        <span className="text-xs text-green-600 dark:text-green-400 ml-2">(Connected)</span>
+                        <span className="text-xs text-green-600 dark:text-green-400 ml-2">{t('health', 'wifiConnectedTag')}</span>
                       )}
                     </div>
                     <div className="flex items-center gap-2">
@@ -823,17 +802,17 @@ export function WifiControlPanel() {
                           className="px-3 py-1 text-xs bg-violet-600 text-white rounded-lg
                                    hover:bg-violet-700 transition-colors disabled:opacity-50
                                    disabled:cursor-not-allowed flex items-center gap-1"
-                          title={`Connect to ${network}`}
+                          title={t('health', 'wifiConnectTo').replace('{name}', network)}
                         >
                           {connectingSavedNetwork === network ? (
                             <>
                               <Loader2 className="w-3 h-3 animate-spin" />
-                              Connecting...
+                              {t('health', 'wifiConnecting')}
                             </>
                           ) : (
                             <>
                               <WifiIcon className="w-3 h-3" />
-                              Connect
+                              {t('health', 'wifiConnect')}
                             </>
                           )}
                         </button>
@@ -844,7 +823,7 @@ export function WifiControlPanel() {
                         className="p-1 text-gray-600 dark:text-gray-400 hover:text-red-600
                                  dark:hover:text-red-400 transition-colors disabled:opacity-50
                                  disabled:cursor-not-allowed"
-                        title={`Forget ${network}`}
+                        title={t('health', 'wifiForget').replace('{name}', network)}
                       >
                         {forgettingNetwork === network ? (
                           <Loader2 className="w-3 h-3 animate-spin" />
@@ -858,7 +837,7 @@ export function WifiControlPanel() {
               </div>
             ) : (
               <p className="text-xs text-gray-500 dark:text-gray-400 pl-4">
-                No saved networks found
+                {t('health', 'wifiNoSaved')}
               </p>
             )}
           </div>

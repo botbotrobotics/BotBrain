@@ -1,19 +1,20 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { User, Calendar, Clock, Activity, TrendingUp, Shield, Sparkles } from 'lucide-react';
+import { User, Calendar, Clock, Activity, TrendingUp, Shield } from 'lucide-react';
 import { useSupabase } from '@/contexts/SupabaseProvider';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { Database } from '@/types/database.types';
 
 type UserProfile = Database['public']['Tables']['user_profiles']['Row'];
 
 export default function WelcomeSection() {
   const { user, supabase } = useSupabase();
+  const { t } = useLanguage();
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [lastSeen, setLastSeen] = useState<string>('');
   const [weeklyActivity, setWeeklyActivity] = useState<number>(0);
-  const [streak, setStreak] = useState<number>(0);
   const [memberSince, setMemberSince] = useState<string>('');
 
   useEffect(() => {
@@ -25,7 +26,7 @@ export default function WelcomeSection() {
           .from('user_profiles')
           .select('*')
           .eq('user_id', user.id)
-          .single();
+          .single() as { data: UserProfile | null };
 
         if (profile) {
           setUserProfile(profile);
@@ -37,7 +38,7 @@ export default function WelcomeSection() {
           .select('created_at')
           .eq('user_id', user.id)
           .order('created_at', { ascending: false })
-          .limit(1);
+          .limit(1) as { data: { created_at: string }[] | null };
 
         if (logs && logs.length > 0) {
           const lastActivity = new Date(logs[0].created_at);
@@ -45,10 +46,10 @@ export default function WelcomeSection() {
           const diffMs = now.getTime() - lastActivity.getTime();
           const diffMins = Math.floor(diffMs / 60000);
 
-          if (diffMins < 1) setLastSeen('Just now');
-          else if (diffMins < 60) setLastSeen(`${diffMins}m ago`);
-          else if (diffMins < 1440) setLastSeen(`${Math.floor(diffMins / 60)}h ago`);
-          else setLastSeen(`${Math.floor(diffMins / 1440)}d ago`);
+          if (diffMins < 1) setLastSeen(t('dashboardPage', 'justNow'));
+          else if (diffMins < 60) setLastSeen(t('dashboardPage', 'minutesAgo').replace('{count}', diffMins.toString()));
+          else if (diffMins < 1440) setLastSeen(t('dashboardPage', 'hoursAgo').replace('{count}', Math.floor(diffMins / 60).toString()));
+          else setLastSeen(t('dashboardPage', 'daysAgo').replace('{count}', Math.floor(diffMins / 1440).toString()));
         }
 
         // Fetch weekly activity count
@@ -65,60 +66,6 @@ export default function WelcomeSection() {
           setWeeklyActivity(weeklyCount);
         }
 
-        // Calculate actual activity streak
-        const { data: streakLogs } = await supabase
-          .from('audit_logs')
-          .select('created_at')
-          .eq('user_id', user.id)
-          .order('created_at', { ascending: false })
-          .limit(365); // Check up to a year of activity
-
-        if (streakLogs && streakLogs.length > 0) {
-          // Get unique days with activity
-          const activityDays = new Set<string>();
-          streakLogs.forEach(log => {
-            activityDays.add(new Date(log.created_at).toDateString());
-          });
-
-          // Convert to sorted array of dates
-          const sortedDays = Array.from(activityDays)
-            .map(dateStr => new Date(dateStr))
-            .sort((a, b) => b.getTime() - a.getTime());
-
-          // Calculate consecutive day streak starting from today or most recent activity
-          let currentStreak = 0;
-          const today = new Date();
-          today.setHours(0, 0, 0, 0);
-
-          if (sortedDays.length > 0) {
-            const mostRecent = new Date(sortedDays[0]);
-            mostRecent.setHours(0, 0, 0, 0);
-
-            // Check if there's activity today or yesterday to have an active streak
-            const daysSinceLastActivity = Math.floor((today.getTime() - mostRecent.getTime()) / (1000 * 60 * 60 * 24));
-
-            if (daysSinceLastActivity <= 1) {
-              currentStreak = 1;
-              let checkDate = new Date(mostRecent);
-
-              for (let i = 1; i < sortedDays.length; i++) {
-                checkDate.setDate(checkDate.getDate() - 1);
-                const dayStr = checkDate.toDateString();
-
-                if (activityDays.has(dayStr)) {
-                  currentStreak++;
-                } else {
-                  break;
-                }
-              }
-            }
-          }
-
-          setStreak(currentStreak);
-        } else {
-          setStreak(0);
-        }
-
         // Calculate member since from profile created_at
         if (profile && profile.created_at) {
           const createdDate = new Date(profile.created_at);
@@ -129,16 +76,16 @@ export default function WelcomeSection() {
           const diffYears = Math.floor(diffDays / 365);
 
           if (diffYears > 0) {
-            setMemberSince(`${diffYears} ${diffYears === 1 ? 'year' : 'years'}`);
+            setMemberSince(`${diffYears} ${diffYears === 1 ? t('dashboardPage', 'year') : t('dashboardPage', 'years')}`);
           } else if (diffMonths > 0) {
-            setMemberSince(`${diffMonths} ${diffMonths === 1 ? 'month' : 'months'}`);
+            setMemberSince(`${diffMonths} ${diffMonths === 1 ? t('dashboardPage', 'month') : t('dashboardPage', 'months')}`);
           } else if (diffDays > 7) {
             const weeks = Math.floor(diffDays / 7);
-            setMemberSince(`${weeks} ${weeks === 1 ? 'week' : 'weeks'}`);
+            setMemberSince(`${weeks} ${weeks === 1 ? t('dashboardPage', 'week') : t('dashboardPage', 'weeks')}`);
           } else if (diffDays > 0) {
-            setMemberSince(`${diffDays} ${diffDays === 1 ? 'day' : 'days'}`);
+            setMemberSince(`${diffDays} ${diffDays === 1 ? t('dashboardPage', 'day') : t('dashboardPage', 'days')}`);
           } else {
-            setMemberSince('Today');
+            setMemberSince(t('dashboardPage', 'today'));
           }
         }
       } catch (error) {
@@ -159,9 +106,9 @@ export default function WelcomeSection() {
 
   const getGreeting = () => {
     const hour = currentTime.getHours();
-    if (hour < 12) return 'Good Morning';
-    if (hour < 17) return 'Good Afternoon';
-    return 'Good Evening';
+    if (hour < 12) return t('dashboardPage', 'goodMorning');
+    if (hour < 17) return t('dashboardPage', 'goodAfternoon');
+    return t('dashboardPage', 'goodEvening');
   };
 
   const formatDate = () => {
@@ -202,7 +149,7 @@ export default function WelcomeSection() {
                   {userProfile?.avatar_url ? (
                     <img
                       src={userProfile.avatar_url}
-                      alt="User Avatar"
+                      alt={t('dashboardPage', 'userAvatar')}
                       className="h-14 w-14 rounded-xl object-cover"
                     />
                   ) : (
@@ -220,29 +167,25 @@ export default function WelcomeSection() {
             </div>
             <div className="flex-1">
               <h1 className="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-purple-200">
-                {getGreeting()}, {userProfile?.name || user?.email?.split('@')[0] || 'User'}!
+                {/* No accounts in this edition, so there is no name to greet —
+                    just the time-of-day greeting. */}
+                {getGreeting()}!
               </h1>
-              <p className="mt-2 text-white/90">Welcome back to BotBrain</p>
+              <p className="mt-2 text-white/90">{t('dashboardPage', 'welcomeBack')}</p>
 
               {/* User stats in a row */}
               <div className="flex flex-wrap items-center gap-4 mt-4">
                 <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 backdrop-blur-sm border border-white/20">
                   <Activity className="h-3.5 w-3.5 text-green-300" />
-                  <span className="text-xs font-medium">Active {lastSeen || 'Now'}</span>
+                  <span className="text-xs font-medium">{t('dashboardPage', 'activeNow')} {lastSeen || ''}</span>
                 </div>
                 <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 backdrop-blur-sm border border-white/20">
                   <TrendingUp className="h-3.5 w-3.5 text-blue-300" />
-                  <span className="text-xs font-medium">{weeklyActivity} actions this week</span>
+                  <span className="text-xs font-medium">{t('dashboardPage', 'actionsThisWeek').replace('{count}', weeklyActivity.toString())}</span>
                 </div>
-                {streak > 0 && (
-                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 backdrop-blur-sm border border-white/20">
-                    <Sparkles className="h-3.5 w-3.5 text-yellow-300" />
-                    <span className="text-xs font-medium">{streak} day{streak !== 1 ? 's' : ''} streak</span>
-                  </div>
-                )}
                 <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 backdrop-blur-sm border border-white/20">
                   <Shield className="h-3.5 w-3.5 text-purple-300" />
-                  <span className="text-xs font-medium">User for {memberSince || '0 days'}</span>
+                  <span className="text-xs font-medium">{t('dashboardPage', 'memberFor').replace('{duration}', memberSince || t('dashboardPage', 'zeroDays'))}</span>
                 </div>
               </div>
             </div>
@@ -255,7 +198,7 @@ export default function WelcomeSection() {
               <div className="relative flex items-center gap-3 px-4 py-2.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 hover:bg-white/15 transition-all">
                 <Clock className="h-5 w-5 text-white/90" />
                 <div>
-                  <p className="text-xs text-white/70">Current Time</p>
+                  <p className="text-xs text-white/70">{t('dashboardPage', 'currentTime')}</p>
                   <p className="font-mono font-bold text-lg">{formatTime()}</p>
                 </div>
               </div>
@@ -265,7 +208,7 @@ export default function WelcomeSection() {
               <div className="relative flex items-center gap-3 px-4 py-2.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 hover:bg-white/15 transition-all">
                 <Calendar className="h-5 w-5 text-white/90" />
                 <div>
-                  <p className="text-xs text-white/70">Today's Date</p>
+                  <p className="text-xs text-white/70">{t('dashboardPage', 'todaysDate')}</p>
                   <p className="font-medium">{formatDate()}</p>
                 </div>
               </div>

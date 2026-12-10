@@ -2,16 +2,15 @@ import { RobotProfile } from '../types';
 
 export const TitaR1Profile: RobotProfile = {
   id: 'tita-r1',
-  name: 'Tita-R1',
-  manufacturer: 'Custom',
-  model: 'Tita R1',
-  description: 'Custom robot platform with modular capabilities and advanced sensors',
+  name: 'Tita',
+  manufacturer: 'DirectDrive',
+  model: 'Tita',
+  description: 'Biped robot platform with modular capabilities and advanced sensors',
   imageUrl: '/images/robots/tita-r1.png',
   urdfPath: '/models/tita/tita.urdf',
   
   capabilities: {
     hasCamera: true,
-    hasThermalCamera: false,
     hasLidar: true,
     hasArm: true,
     hasGripper: true,
@@ -49,8 +48,6 @@ export const TitaR1Profile: RobotProfile = {
     camera: 'tita/camera/image_compressed',
     sportModeState: 'tita/mode_state',
     robotStatus: 'tita/status',
-    thermal: 'tita/thermal/image_compressed',
-    rgb: 'tita/rgb/image_compressed',
     goalPose: 'tita/move_base/goal',
     cancelGoal: 'tita/move_base/cancel',
     diagnostics: 'tita/diagnostics',
@@ -64,7 +61,6 @@ export const TitaR1Profile: RobotProfile = {
     pose: 'tita/set_pose',
     mode: 'tita/set_mode',
     talk: 'tita/text_to_speech',
-    delivery: 'tita/delivery_control',
   },
   
   defaultSettings: {

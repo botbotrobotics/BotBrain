@@ -1,31 +1,76 @@
-# BotBrain Hardware Assembly Manual
+<!-- LOGO -->
+<p align="center">
+  <a href="https://botbot.bot" target="_blank">
+    <img src="../docs/images/brand/botbrain_logo.png" alt="BotBot" width="250">
+  </a>
+</p>
 
-3D printable enclosures and robot interface parts for BotBrain. This guide covers printing, bill of materials, and step-by-step assembly instructions.
+<h1 align="center">BotBrain Hardware Assembly Manual</h1>
 
 <p align="center">
-  <img src="../docs/images/assembly.gif" alt="BotBrain Assembly" width="600">
+  3D-printable cases and interface parts for BotBrain robots.<br>
+  Printing, bill of materials and step-by-step assembly.
 </p>
 
 <p align="center">
-  <a href="README.md"><img src="https://img.shields.io/badge/🇺🇸_English-blue" alt="English"></a>
+  <img src="https://img.shields.io/badge/license-CERN--OHL--S--2.0-blue" alt="License CERN-OHL-S-2.0">
+  <img src="https://img.shields.io/badge/printer-Bambu%20Lab%20H2D-00AE42" alt="Bambu Lab H2D">
+  <img src="https://img.shields.io/badge/material-PLA%2B-8A2BE2" alt="PLA+">
+  <img src="https://img.shields.io/badge/robots-Go2%20%C2%B7%20Go2--W%20%C2%B7%20G1%20%C2%B7%20Tita-555555" alt="Supported robots">
+</p>
+
+<p align="center">
+  <a href="README.md"><img src="https://img.shields.io/badge/🇺🇸_English-green" alt="English"></a>
   <a href="../docs/i18n/hardware/README_pt.md"><img src="https://img.shields.io/badge/🇧🇷_Português-blue" alt="Português"></a>
   <a href="../docs/i18n/hardware/README_fr.md"><img src="https://img.shields.io/badge/🇫🇷_Français-blue" alt="Français"></a>
-  <a href="../docs/i18n/hardware/README_zh-CN.md"><img src="https://img.shields.io/badge/🇨🇳_中文-blue" alt="中文"></a>
+  <a href="../docs/i18n/hardware/README_zh.md"><img src="https://img.shields.io/badge/🇨🇳_中文-blue" alt="中文"></a>
   <a href="../docs/i18n/hardware/README_es.md"><img src="https://img.shields.io/badge/🇪🇸_Español-blue" alt="Español"></a>
+</p>
+
+<p align="center">
+  <img src="images/assembly.gif" alt="BotBrain assembly" width="600">
+</p>
+
+<p align="center">
+  <a href="https://youtu.be/K1lyTW0uXOc"><img src="https://img.shields.io/badge/YouTube-Full%20assembly%20video-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="Full assembly video"></a>
 </p>
 
 ---
 
-## Table of Contents
+## Choose your path
+
+<table align="center">
+  <tr>
+    <td align="center" width="25%">
+      <a href="#botbrain-assembly"><b>🧠 BotBrain</b></a><br>
+      <sub>Case and electronics.<br>Start here.</sub>
+    </td>
+    <td align="center" width="25%">
+      <a href="#unitree-go2--go2-w-interface"><b>🐕 Go2 / Go2-W</b></a><br>
+      <sub>Interface for the Unitree quadrupeds</sub>
+    </td>
+    <td align="center" width="25%">
+      <a href="#unitree-g1-interface"><b>🤖 G1</b></a><br>
+      <sub>Interface for the Unitree humanoid</sub>
+    </td>
+    <td align="center" width="25%">
+      <a href="#tita-interface"><b>🛞 Tita</b></a><br>
+      <sub>Interface for the Direct Drive Tita</sub>
+    </td>
+  </tr>
+</table>
+
+### Contents
 
 - [Overview](#overview)
 - [General Requirements](#general-requirements)
 - [Print Settings](#print-settings)
 - [BotBrain Assembly](#botbrain-assembly)
 - [Robot Interface Assemblies](#robot-interface-assemblies)
+  - [Unitree Go2 / Go2-W Interface](#unitree-go2--go2-w-interface)
   - [Unitree G1 Interface](#unitree-g1-interface)
-  - [Unitree Go2 Interface](#unitree-go2-interface)
-  - [Direct Drive Tita Interface](#tita-interface)
+  - [Tita Interface](#tita-interface)
+- [License](#license)
 
 ---
 
@@ -33,26 +78,28 @@
 
 The BotBrain hardware consists of two main components:
 
-1. **BotBrain** - The main enclosure housing all electronics
-2. **Robot Interface** - A mounting adapter specific to your robot platform
+| | Component | Role |
+|:---:|---|---|
+| 🧠 | **BotBrain** | The main case that houses all the electronics |
+| 🔩 | **Robot Interface** | A mounting adapter specific to your robot platform |
 
-You will need to assemble the BotBrain first, then attach it to the appropriate robot interface for your platform.
+You will need to assemble the BotBrain first and then attach it to the right robot interface for your platform.
 
 ### Directory Structure
 
 ```
 hardware/
-├── BotBrain/          # Core enclosure files
+├── BotBrain/          # Main case files
 ├── G1/                # Unitree G1 interface
-├── Go2/               # Unitree Go2 interface
+├── Go2/               # Unitree Go2/Go2-W interface
 └── Tita/              # Direct Drive Tita interface
 ```
 
 ### File Formats
 
 | Format | Use Case |
-|--------|----------|
-| **.3mf** | Recommended for most slicers (PrusaSlicer, Bambu Studio, Cura) |
+|---------|----------|
+| **.3mf** | Bambu Studio project, with the recommended settings already applied. Other slicers open only the geometry: use the recommended [print settings](#print-settings) |
 | **.stl** | Universal format, works with any slicer |
 | **.step** | CAD format for modifications |
 
@@ -60,116 +107,260 @@ hardware/
 
 ## General Requirements
 
-### Tools Required
+### Required Tools
 
 | Tool | Purpose |
 |------|---------|
-| 3D Printer | Printing enclosure and interface parts |
-| Screwdriver set (Phillips/Hex) | Fastening components |
-| Wire strippers | Cable preparation |
-| Tweezers | Handling small components |
+| 🖨️ 3D printer | Printing the case and interface parts |
+| 🪛 Phillips screwdriver and Allen keys | Fastening components |
+| ✂️ Wire stripper | Preparing cables |
+| 🤏 Tweezers | Handling small components |
+| 🔧 Flush cutters | Removing supports |
+| 🧽 Sandpaper | Finishing the parts |
+| 🧴 Super glue (optional) | Gluing the threaded inserts |
+| 🔥 Soldering iron and solder (if you make the cables) | Soldering the pigtails and the Tita's DB25 cable |
 
 ### Safety Precautions
 
-> **Warning:** Always disconnect power before assembly or disassembly.
+> 🛑 **Caution**
+>
+> Always disconnect power before assembly or disassembly.
+> Check the polarity before powering on.
 
-- Handle electronics carefully to avoid static discharge (use ESD strap if available)
-- Ensure proper ventilation when soldering
-- Wear safety glasses when removing supports from prints
-- Double-check polarity before connecting power
+- Handle the electronic components with care to avoid static discharge (use an ESD wrist strap if available)
+- Wear safety glasses when removing supports from the prints
 
 ---
 
 ## Print Settings
 
-Use these settings for all BotBrain hardware parts:
+Recommended Bambu Studio settings for all BotBrain hardware parts.
 
-| Setting | Recommended Value | Notes |
-|---------|-------------------|-------|
-| Material | PLA | PETG also acceptable for higher temp environments |
-| Layer Height | 0.2 mm | Use 0.1 mm for finer detail |
-| Infill | 20-30% | Higher infill for structural parts |
-| Supports | Tree supports | - |
-| Bed Adhesion | Brim (optional) | Helps prevent warping |
+> 💡 **Tip**
+>
+> **Recommended nozzle: 0.2 mm**, for more detail and precision.
+
+<table>
+  <tr>
+    <th>Layers and walls</th>
+    <th>Supports</th>
+  </tr>
+  <tr>
+    <td valign="top">
+
+| Parameter | Value |
+|---|---|
+| Layer Height | 0.2 mm |
+| Initial Layer Height | 0.2 mm |
+| Wall Loops | 4 |
+| Sparse Infill Density | 30% |
+
+</td>
+    <td valign="top">
+
+| Parameter | Value |
+|---|---|
+| Enable Support | Yes |
+| Support Critical Regions Only | Yes |
+| Top Z Distance | 0.24 mm |
+| Top Interface Layers | 4 |
+| Interface Pattern | Grid |
+| Support/Object XY Distance | 0.5 mm |
+| Z Overrides X/Y | Yes |
+
+</td>
+  </tr>
+</table>
+
+> ℹ️ **Note**
+>
+> **Validated setup:** these values were tuned on a Bambu Lab H2D with eSUN PLA+ filament.
+
+> ⚠️ **Warning**
+>
+> **Using another printer or material?** The ideal settings may vary with the printer, nozzle size and filament used. Other materials and settings may work, but only this combination has been validated. If you use a different one, check the parts' thermal and mechanical strength and their dimensional tolerances, to make sure they fit the robot and the components.
 
 ---
 
 ## BotBrain Assembly
 
-The BotBrain Core is the main enclosure that houses all the electronics. Complete this assembly before attaching any robot interface.
-
-[Complete Assembly Video](https://youtu.be/xZ5c619bTEQ) - Full step-by-step video walkthrough of the BotBrain assembly process
+The BotBrain is the main case that houses all the electronics. Complete this assembly before attaching any robot interface.
 
 ### Bill of Materials - BotBrain
 
-#### 3D Printed Parts
+<details open>
+<summary><b>🖨️ 3D-printed parts</b></summary>
 
-| Part | Quantity | File | Notes |
-|------|----------|------|-------|
-| Top Case | 1 | [BotBrain/top_case.stl](BotBrain/top_case.stl) | Main cover |
-| Bottom Case | 1 | [BotBrain/bottom_case.stl](BotBrain/bottom_case.stl) | Component housing |
+| Part | Quantity | Files | Notes |
+|------|:---:|------|-------|
+| Top Lid | 1 | [3MF](BotBrain/top_lid.3mf) · [STL](BotBrain/top_lid.stl) · [STEP](BotBrain/top_lid.step) | Main lid |
+| Bottom Case | 1 | [3MF](BotBrain/bottom_case.3mf) · [STL](BotBrain/bottom_case.stl) · [STEP](BotBrain/bottom_case.step) | Houses the components |
+| Rear Screw | 1 | [3MF](BotBrain/rear_screw.3mf) · [STL](BotBrain/rear_screw.stl) · [STEP](BotBrain/rear_screw.step) | |
+| Rear screw threaded insert | 1 | [3MF](BotBrain/rear_screw_insert.3mf) · [STL](BotBrain/rear_screw_insert.stl) · [STEP](BotBrain/rear_screw_insert.step) | |
 
-#### Electronics
+</details>
+
+<details open>
+<summary><b>⚡ Electronics</b></summary>
 
 | Component | Quantity | Notes |
-|-----------|----------|-------|
-| Jetson Orin Nano | 1 | Without Base |
-| USB-A/USB-C Cable | 2 | 15cm length for better fit |
-| RealSense Camera | 2 | D435i |
-| 12V DC-DC Converter | 1 | For D435i cameras |
-| WAGO Connector | 2 | 2-way |
-| Barrel Jack Pigtail | 1 | - |
+|-----------|:---:|-------|
+| Jetson Orin Nano Developer Kit | 1 | Complete kit, with the plastic frame that holds the Wi-Fi antennas |
+| USB-A/USB-C cable | 2 | One 20 cm and one 30 cm, for a better fit |
+| RealSense camera | 2 | D435i. Optional on the G1 (see [Unitree G1 Interface](#unitree-g1-interface)) |
+| 12 V DC-DC converter | 1 | Powers the Jetson. The input must accept the robot's battery voltage (for example, about 30 V on the Go2), the output must be 12 V and the current must be enough for the hardware |
+| WAGO connector | 2 | 2-way |
+| Barrel jack pigtail | 1 | 5.5 mm x 2.5 mm, 10 cm |
 
-#### Fasteners & Hardware
+<p align="center">
+  <img src="images/botbrain_assembly_01.jpg" alt="botbrain_assembly_01" width="75%">
+</p>
 
-| Item | Quantity | Notes |
-|------|----------|-------|
-| M3x10 Thread Forming | 4 | Preferably Hex/Allen |
-| M3 Flat Washer  | 4 | - |
+> ℹ️ **Note**
+>
+> The DC-DC converter's cables do not need to be cut to the length shown in the images; the original length works too.
 
-### Assembly Steps - BotBrain Core
+</details>
 
-#### Step 1: Print the Enclosure Parts
+<details open>
+<summary><b>🔌 Robot connection cables</b></summary>
 
-Print both the top and bottom cases using the [print settings](#print-settings) above.
+They connect the BotBrain to the Unitree Go2/Go2-W and to the G1. The Tita uses the same XT-30 pigtail, but swaps the Ethernet cable for its own DB25 cable (see [Tita Interface](#tita-interface)).
 
----
+| Cable | Quantity | Recommended | Minimum | Notes |
+|------|:---:|:---:|:---:|-------|
+| RJ45–RJ45 Ethernet cable | 1 | 40 cm | 30 cm | |
+| XT-30 pigtail | 1 | 30 cm | 20 cm | Male XT-30 soldered to one end; the other end stripped for the input WAGO |
 
-#### Step 2: Prepare the Bottom Case
+<p align="center">
+  <img src="images/connection_cables.jpg" alt="connection_cables" width="75%">
+</p>
 
-Remove all support material and clean up any rough edges.
+</details>
 
-**Tasks:**
-1. Remove all support material with flush cutters
-2. Sand any rough edges or bumps
-3. Verify all mounting points are clear
+> ❗ **Important**
+>
+> The recommended wire for the pigtails (XT-30 and barrel jack) is **16 AWG**.
 
----
+### Assembly Steps - BotBrain
 
-#### Step 3: Install Electronics
+#### Step 1: Print the Case Parts
 
-**Tasks:**
+Print the case and the threaded inserts using the [print settings](#print-settings) above.
 
-1. Place the screws in the mounting bosses on the bottom case
-2. Connect the WAGO connectors to both the input and output terminals of the 12V DC-DC converter
-3. Mount the 12V converter in the designated location on the bottom case
-4. Connect the barrel jack pigtail to the DC converter output WAGO connector
-5. Place the RealSense cameras in their mounting positions with USB cables pre-connected
-6. Place the Jetson Orin Nano in the correct position, routing the WiFi/Bluetooth antennas into the side pocket
-7. Connect the USB cables from the RealSense cameras to the Jetson Orin Nano 
-8. Connect the power cable (barrel jack) to the Jetson Orin Nano power input
+#### Step 2: Prepare the Case Parts
 
----
+- Remove all support material with flush cutters
+- Sand any rough edges or bumps
+- Check that all mounting points are clear
 
-#### Step 4: Close the Enclosure
+<p align="center">
+  <img src="images/botbrain_assembly_02.jpg" alt="botbrain_assembly_02" width="60%"><br>
+  <sub>Finished parts, ready for assembly</sub>
+</p>
 
-Attach the top case to complete the BotBrain assembly.
+> 💡 **Tip**
+>
+> After printing, run the matching printed screw through the threaded insert a few times to form the thread better. This applies to every threaded insert, including the interfaces' ones.
 
-**Tasks:**
-1. Align the top case with the bottom case
-2. Gently press down until the snaps engage
+- Fit the threaded insert in its place
 
-> **Opening the case:** To reopen, gently flex the sides of the bottom section to release the mounting snaps.
+<p align="center">
+  <img src="images/botbrain_assembly_03.jpg" alt="botbrain_assembly_03" width="45%">
+</p>
+
+> ❗ **Important**
+>
+> The insert has to go in the right way round.
+
+<table align="center">
+  <tr>
+    <td align="center" width="50%">
+      <img src="images/botbrain_assembly_04.jpg" alt="botbrain_assembly_04" width="100%"><br>
+      <sub>❌ Incorrect</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="images/botbrain_assembly_05.jpg" alt="botbrain_assembly_05" width="100%"><br>
+      <sub>✅ Correct</sub>
+    </td>
+  </tr>
+</table>
+
+> 💡 **Tip**
+>
+> Secure the insert to the case with a little super glue, or use some leftover *brim* to hold it more firmly.
+
+#### Step 3: Install the Electronics
+
+The diagram shows how the electronics are wired, from the robot's battery to the Jetson:
+
+<p align="center">
+  <img src="images/wiring_diagram.png" alt="How everything connects" width="100%">
+</p>
+
+<table align="center">
+  <tr>
+    <td align="center" width="50%" valign="top">
+      <img src="images/botbrain_assembly_06.jpg" alt="botbrain_assembly_06" width="100%"><br>
+      <b>3.1</b> Connect the WAGO connectors to the input and output terminals of the 12 V DC-DC converter, mount the converter in its designated spot in the bottom case and connect the barrel jack pigtail to the output WAGO connector.
+    </td>
+    <td align="center" width="50%" valign="top">
+      <img src="images/botbrain_assembly_07.jpg" alt="botbrain_assembly_07" width="100%"><br>
+      <b>3.2</b> Place the RealSense cameras in their mounting positions with the USB cables already connected.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%" valign="top">
+      <img src="images/botbrain_assembly_08.jpg" alt="botbrain_assembly_08" width="100%"><br>
+      <b>3.3</b> Place the Jetson Orin Nano in its correct position.
+    </td>
+    <td align="center" width="50%" valign="top">
+      <img src="images/botbrain_assembly_09.jpg" alt="botbrain_assembly_09" width="100%"><br>
+      <b>3.4</b> Connect the USB cables and the power cable (barrel jack) to the Jetson Orin Nano.
+    </td>
+  </tr>
+</table>
+
+**3.5** Pass the input WAGO connector through the bottom hole.
+
+<p align="center">
+  <img src="images/botbrain_assembly_10.jpg" alt="botbrain_assembly_10" width="100%">
+</p>
+
+#### Step 4: Finish for Your Robot
+
+> ⚠️ **Warning**
+>
+> **Go2 / Go2-W:** the BotBrain assembly ends at the previous step. Do not go any further; continue at [Unitree Go2 / Go2-W Interface](#unitree-go2--go2-w-interface).
+
+**4.1** *(Tita and G1)* Connect the stripped end of the XT-30 pigtail to the input WAGO, which is already outside through the bottom hole.
+
+<p align="center">
+  <img src="images/botbrain_assembly_11.jpg" alt="botbrain_assembly_11" width="60%">
+</p>
+
+> ⚠️ **Warning**
+>
+> **Tita:** the BotBrain assembly ends here. Do not go any further; continue at [Tita Interface](#tita-interface).
+
+**4.2** *(G1)* Pass the Ethernet cable through the bottom hole and connect it to the Jetson.
+
+<p align="center">
+  <img src="images/botbrain_assembly_12.jpg" alt="botbrain_assembly_12" width="60%">
+</p>
+
+**4.3** *(G1)* Fit the lid onto the BotBrain using the alignment flanges.
+
+<p align="center">
+  <img src="images/botbrain_assembly_13.jpg" alt="botbrain_assembly_13" width="60%">
+</p>
+
+**4.4** *(G1)* Tighten the rear screw.
+
+<p align="center">
+  <img src="images/botbrain_assembly_14.jpg" alt="botbrain_assembly_14" width="75%"><br>
+  <sub>Finished BotBrain</sub>
+</p>
 
 ---
 
@@ -179,215 +370,348 @@ Choose the interface assembly guide for your specific robot platform.
 
 ---
 
+### Unitree Go2 / Go2-W Interface
+
+Mounting interface for the Unitree Go2 and Go2-W quadrupeds. The part and the procedure are the same for both models.
+
+#### Bill of Materials - Go2 Interface
+
+<details open>
+<summary><b>🖨️ 3D-printed parts</b></summary>
+
+| Part | Quantity | Files | Notes |
+|------|:---:|------|-------|
+| Go2 Interface Bracket | 1 | [3MF](Go2/go2_interface.3mf) · [STL](Go2/go2_interface.stl) · [STEP](Go2/go2_interface.step) | Main mounting bracket |
+| BotBrain/Interface screw | 2 or 4 | [3MF](Go2/go2_interface_screw_and_inserts.3mf) · [STL](Go2/go2_interface_screw.stl) · [STEP](Go2/go2_interface_screw.step) | 2 fasten the BotBrain to the threaded inserts; the other 2 are optional and hold the inserts in the interface before it is mounted on the robot. 3MF shared with the inserts |
+| BotBrain/Interface threaded insert | 2 | [3MF](Go2/go2_interface_screw_and_inserts.3mf) · [STL](Go2/go2_interface_insert.stl) · [STEP](Go2/go2_interface_insert.step) | 3MF shared with the screws |
+
+</details>
+
+<details open>
+<summary><b>🔩 Fasteners</b></summary>
+
+| Item | Quantity | Notes |
+|------|:---:|-------|
+| M3x30 | 2 | Allen head (hex socket) |
+| M3x20 | 2 | Allen head (hex socket) |
+| M3 lock washer | 4 | - |
+
+</details>
+
+> ℹ️ **Note**
+>
+> Connection cables: see [Robot connection cables](#bill-of-materials---botbrain).
+
+#### Assembly Steps - Go2 Interface
+
+##### Step 1: Print the required parts
+
+Print the Go2 interface and threaded inserts using the [print settings](#print-settings).
+
+##### Step 2: Prepare the printed parts
+
+- Remove all support material
+- Sand any rough edges or bumps
+- Check that all mounting points are clear
+
+<p align="center">
+  <img src="images/go2_mount_01.png" alt="go2_mount_01" width="60%"><br>
+  <sub>Materials used</sub>
+</p>
+
+##### Step 3: Mount on the Robot
+
+**3.1** Remove the screws from the robot's top cover.
+
+<p align="center">
+  <img src="images/go2_mount_02.jpg" alt="go2_mount_02" width="60%">
+</p>
+
+**3.2** Connect the Ethernet cable and the XT-30 pigtail to the robot.
+
+<p align="center">
+  <img src="images/go2_mount_03.jpg" alt="go2_mount_03" width="60%">
+</p>
+
+**3.3** Fit the two threaded inserts into the interface.
+
+> 💡 **Tip**
+>
+> If you like, hold each insert with a printed screw: that way they stay in place while the interface is mounted on the robot.
+
+**3.4** Place the interface on the robot's back and tighten the two M3x30 screws in the front flange and the two M3x20 in the rear flange. Then pass the cables through the interface opening.
+
+<p align="center">
+  <img src="images/go2_mount_04.jpg" alt="go2_mount_04" width="45%">
+</p>
+
+**3.5** Pass the cables through the BotBrain's bottom hole and fit it onto the interface, with the front camera facing the front of the robot and the threaded inserts going into the bottom case. Then tighten one printed screw on each side and connect the Ethernet cable to the Jetson and the stripped end of the XT-30 pigtail to the input WAGO.
+
+<table align="center">
+  <tr>
+    <td align="center" width="50%">
+      <img src="images/go2_mount_05.jpg" alt="go2_mount_05" width="100%"><br>
+      <sub>Right side</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="images/go2_mount_06.jpg" alt="go2_mount_06" width="100%"><br>
+      <sub>Left side</sub>
+    </td>
+  </tr>
+</table>
+
+**3.6** Place the lid on the BotBrain using the alignment flanges and tighten the rear screw.
+
+<p align="center">
+  <img src="images/go2_mount_07.jpg" alt="go2_mount_07" width="45%">
+</p>
+
+---
+
 ### Unitree G1 Interface
 
 Mounting interface for the Unitree G1 humanoid robot.
 
+> ℹ️ **Note**
+>
+> On the G1, mapping and navigation use only the robot's MID360 lidar, and the cameras are only for viewing in the dashboard. That is why the BotBrain can be assembled without the RealSense cameras. For viewing, use the robot's head camera: unplug it from the G1's Jetson and plug it into the USB-C port of the BotBrain Jetson. The setup is described in [Camera Configuration](../README.md#camera-configuration).
+
 #### Bill of Materials - G1 Interface
 
-##### 3D Printed Parts
+<details open>
+<summary><b>🖨️ 3D-printed parts</b></summary>
 
-| Part | Quantity | File |
-|------|----------|------|
-| G1 Interface Mount | 1 | [G1/g1_interface.stl](G1/g1_interface.stl) |
+| Part | Quantity | Files | Notes |
+|------|:---:|------|-------|
+| G1 Interface Bracket | 1 | [3MF](G1/g1_interface.3mf) · [STL](G1/g1_interface.stl) · [STEP](G1/g1_interface.step) | Main mounting bracket |
+| BotBrain/Interface screw | 2 | [3MF](G1/g1_interface_screw_and_inserts.3mf) · [STL](G1/g1_interface_screw.stl) · [STEP](G1/g1_interface_screw.step) | Fasten the BotBrain to the threaded inserts. 3MF shared with the inserts |
+| BotBrain/Interface threaded insert | 2 | [3MF](G1/g1_interface_screw_and_inserts.3mf) · [STL](G1/g1_interface_insert.stl) · [STEP](G1/g1_interface_insert.step) | 3MF shared with the screws |
 
+</details>
 
-##### Fasteners & Hardware
-
-| Item | Quantity | Size/Type | Notes |
-|------|----------|-----------|-------|
-| M6x30 | 4 | Preferably Hex/Allen | 
-| M6 Spring Lock Washer | 4 | - |
-
-##### Additional Components
+<details open>
+<summary><b>🔩 Fasteners</b></summary>
 
 | Item | Quantity | Notes |
-|------|----------|-------|
-| Ethernet Cable | 1 | - |
-| XT-30 Pigtail | 1 | - |
+|------|:---:|-------|
+| M6x30 | 4 | Allen head (hex socket) |
+| M6 lock washer | 4 | - |
+| M6 flat washer | 4 | - |
+
+</details>
+
+> ℹ️ **Note**
+>
+> Connection cables: see [Robot connection cables](#bill-of-materials---botbrain).
 
 #### Assembly Steps - G1 Interface
 
-> ***Note:** Easier to assemble with the robot laying down, with its back upwards* 
+> 💡 **Tip**
+>
+> It is easier to mount with the robot lying down, back facing up, but it can also be done with the robot standing.
 
-##### Step 1: Print the Interface
+##### Step 1: Print the required parts
 
-Print the G1 interface mount using the [print settings](#print-settings).
+Print the G1 interface and threaded inserts using the [print settings](#print-settings).
 
----
+##### Step 2: Prepare the printed parts
 
-##### Step 2: Prepare the Interface
+- Remove all support material
+- Sand any rough edges or bumps
+- Check that all mounting points are clear
 
-**Tasks:**
-1. Remove all support material
-2. Sand any rough edges or bumps
-3. Verify all mounting points are clear
+<p align="center">
+  <img src="images/g1_mount_01.jpg" alt="g1_mount_01" width="60%"><br>
+  <sub>Materials used</sub>
+</p>
 
----
+##### Step 3: Mount on the Robot
 
-##### Step 3: Mount to Robot
+**3.1** Fit the two threaded inserts into the interface.
 
-**Tasks:**
-1. Tighten BotBrain to the inteface with 4 thread forming M3 screws
-  ![g1_mount_01](../docs/images/mechanics/g1_mount_01.png)
+<p align="center">
+  <img src="images/g1_mount_02.jpg" alt="g1_mount_02" width="60%">
+</p>
 
-2. Remove the sticker protection of the back mounting holes
-3. Connect the ethernet and power cables to the robot
-4. Pass the cables through the panel opening
-  ![g1_mount_04](../docs/images/mechanics/g1_mount_04.png)
+> 💡 **Tip**
+>
+> Secure each insert to the interface with a drop of super glue to hold it more firmly.
 
-5. Place the interface on the robot's back, aligning the screw holes
+**3.2** Put a lock washer on each M6x30 screw, followed by a flat washer. The flat washer sits against the interface and keeps the lock washer from marking the plastic.
 
-6. Tighten the inteface on the robot using M6x30 screws
-  ![g1_mount_06](../docs/images/mechanics/g1_mount_06.png)
+<p align="center">
+  <img src="images/g1_mount_03.jpg" alt="g1_mount_03" width="60%">
+</p>
 
----
+**3.3** Remove the adhesive cover from the four mounting holes on the robot's back.
 
-##### Step 4: Attach BotBrain
+<p align="center">
+  <img src="images/g1_mount_04.jpg" alt="g1_mount_04" width="45%">
+</p>
 
-**Tasks:**
-1. Connect the power and ethernet cables to the BotBrain
-2. Position the BotBrain using the alignment pins and tighten the screws
+**3.4** Place the interface on the robot's back, with the wider side up and the arched cutout down, and tighten the four M6x30 screws with their washers.
 
----
+<p align="center">
+  <img src="images/g1_mount_05.jpg" alt="g1_mount_05" width="45%">
+</p>
 
-### Unitree Go2 Interface
+**3.5** Pass the free ends of the cables through the interface opening and the panel opening and connect them to the robot: the XT-30 pigtail to the 24 V port (the middle one) and the Ethernet cable to either of the two Ethernet ports. Then fit the BotBrain onto the interface, with the front camera facing up and the threaded inserts going into the bottom case, tucking away the excess cable.
 
-Mounting interface for the Unitree Go2 quadruped robot.
+<p align="center">
+  <img src="images/g1_mount_06.jpg" alt="g1_mount_06" width="45%">
+</p>
 
-#### Bill of Materials - Go2 Interface
+> ℹ️ **Note**
+>
+> If needed, depending on the length of the DC-DC converter's cables and of the XT-30 pigtail, the WAGO connector can stay inside the BotBrain.
 
-##### 3D Printed Parts
+**3.6** Tighten one printed screw on each side.
 
-| Part | Quantity | File | Notes |
-|------|----------|------|-------|
-| Go2 Interface Mount | 1 | [Go2/go2_interface.stl](Go2/go2_interface.stl) | Main mounting bracket |
-
-##### Fasteners & Hardware
-
-| Item | Quantity | Notes |
-|------|----------|-------|
-| M3x30 | 2 | Preferably Hex/Allen | 
-| M3x20 | 2 | Preferably Hex/Allen | 
-| M3 Spring Lock Washer | 4 | - |
-
-##### Additional Components
-
-| Item | Quantity | Notes |
-|------|----------|-------|
-| Ethernet Cable | 1 | - |
-| XT-30 Pigtail | 1 | - |
-|
-
-#### Assembly Steps - Go2 Interface
-
-##### Step 1: Print the Interface
-
-Print the Go2 interface mount using the [print settings](#print-settings).
-
-> The interface for the Unitree Go2 can also be found on [Makerworld](https://makerworld.com/en/models/2349666-go2_interface-botbrain-open-source-bboss#profileId-2569625)
-
----
-
-##### Step 2: Prepare the Interface
-
-**Tasks:**
-1. Remove all support material
-2. Sand any rough edges or bumps
-3. Verify all mounting points are clear
-
----
-
-##### Step 3: Mount to Robot
-
-**Tasks:**
-1. Unscrew the top lid screws
-  ![go2_mount_01](../docs/images/mechanics/go2_mount_01.png)
-
-2. Connect the ethernet and power cables to the robot
-  ![go2_mount_02](../docs/images/mechanics/go2_mount_02.png)
-
-3. Pass the cables through the interface opening
-  ![go2_mount_03](../docs/images/mechanics/go2_mount_03.png)
-
-4. Place the interface on the robot back and tighten the M3x30 bolts on the front flange and the M3x20 bolt on the rear flange
-  ![go2_mount_04](../docs/images/mechanics/go2_mount_04.png)
-
-5. Tighten the BotBrain to the inteface with 4 thread forming M3 screws
-  ![go2_mount_05](../docs/images/mechanics/go2_mount_05.png)
-
----
-
-##### Step 4: Attach BotBrain
-
-**Tasks:**
-1. Connect the power and ethernet cables to the BotBrain
-2. Position the BotBrain using the alignment pins and tighten the screws
+<table align="center">
+  <tr>
+    <td align="center" width="50%">
+      <img src="images/g1_mount_07.jpg" alt="g1_mount_07" width="100%"><br>
+      <sub>Right side</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="images/g1_mount_08.jpg" alt="g1_mount_08" width="100%"><br>
+      <sub>Left side</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
 ### Tita Interface
 
-Mounting interface for the Legged Robotics Tita robot.
+Mounting interface for the Direct Drive Tita robot.
 
 #### Bill of Materials - Tita Interface
 
-##### 3D Printed Parts
+<details open>
+<summary><b>🖨️ 3D-printed parts</b></summary>
 
-| Part | Quantity | File | Notes |
-|------|----------|------|-------|
-| Tita Interface Mount | 1 | [Tita/tita_interface2.stl](Tita/tita_interface.stl) | Main mounting bracket |
+| Part | Quantity | Files | Notes |
+|------|:---:|------|-------|
+| Tita Interface Bracket | 1 | [3MF](Tita/tita_interface.3mf) · [STL](Tita/tita_interface.stl) · [STEP](Tita/tita_interface.step) | Main mounting bracket |
+| BotBrain/Interface screw | 2 | [3MF](Tita/tita_interface_screw_and_inserts.3mf) · [STL](Tita/tita_interface_screw.stl) · [STEP](Tita/tita_interface_screw.step) | Fasten the BotBrain to the threaded inserts. 3MF shared with the inserts |
+| BotBrain/Interface threaded insert | 2 | [3MF](Tita/tita_interface_screw_and_inserts.3mf) · [STL](Tita/tita_interface_insert.stl) · [STEP](Tita/tita_interface_insert.step) | 3MF shared with the screws |
 
-##### Fasteners & Hardware
+</details>
+
+<details open>
+<summary><b>🔩 Fasteners</b></summary>
 
 | Item | Quantity | Notes |
-|------|----------|-------|
-| M4x35 | 1 | Preferably Hex/Allen | 
+|------|:---:|-------|
+| M4x35 | 1 | Allen head (hex socket) |
 | M4 flat washer | 1 | - |
 
-##### Additional Components
+</details>
+
+<details open>
+<summary><b>🔌 Additional components</b></summary>
 
 | Item | Quantity | Notes |
-|------|----------|-------|
-| DB25 to Ethernet/Power Cable | 1 | Custom made |
+|------|:---:|-------|
+| DB25 to Ethernet/Power cable | 1 | Custom-made. DB25 on one end; RJ45 and female XT-30 on the other |
+| XT-30 pigtail | 1 | The same one the other robots use; see [Robot connection cables](#bill-of-materials---botbrain) |
 
-> ***Note**: The power and communication cable for the Tita robot uses a DB25 connector on Tita's side. This cable can be made/soldered using this [Tita electrical schematic](../docs/tita_conn_sch.pdf) as reference.*  
+</details>
+
+> ℹ️ **Note**
+>
+> The power and communication cable for the Tita robot uses a DB25 connector on the Tita side. This cable can be made/soldered using this [Tita wiring schematic](Tita/third_party/tita_conn_sch.pdf) as a reference.
 
 #### Assembly Steps - Tita Interface
 
-##### Step 1: Print the Interface
+##### Step 1: Print the required parts
 
-Print the Tita interface mount using the [print settings](#print-settings).
+Print the Tita interface and threaded inserts using the [print settings](#print-settings).
+
+##### Step 2: Prepare the printed parts
+
+- Remove all support material
+- Sand any rough edges or bumps
+- Check that all mounting points are clear
+
+<p align="center">
+  <img src="images/tita_mount_01.jpg" alt="tita_mount_01" width="60%"><br>
+  <sub>Materials used</sub>
+</p>
+
+##### Step 3: Mount on the Robot
+
+**3.1** Fit the two threaded inserts into the interface.
+
+<p align="center">
+  <img src="images/tita_mount_02.jpg" alt="tita_mount_02" width="60%">
+</p>
+
+> 💡 **Tip**
+>
+> Secure each insert to the interface with a drop of super glue to hold it more firmly.
+
+**3.2** Connect the DB25 end of the cable to the Tita's connector, in front of the rails.
+
+<p align="center">
+  <img src="images/tita_mount_03.jpg" alt="tita_mount_03" width="60%">
+</p>
+
+**3.3** Slide the interface onto the Tita's rails from the back, with the screw tab facing backward, until the tab's hole lines up with the last hole of the middle rail (the one farthest from the front). As you slide it, guide the cable end with the RJ45 and the XT-30 so that it passes under the interface, loops around behind the rails, passes under the interface again and comes out through the central opening.
+
+<p align="center">
+  <img src="images/tita_mount_04.jpg" alt="tita_mount_04" width="60%">
+</p>
+
+**3.4** Tighten the M4x35 screw with the flat washer in the tab's hole.
+
+<p align="center">
+  <img src="images/tita_mount_05.jpg" alt="tita_mount_05" width="45%">
+</p>
+
+**3.5** Connect the cable's female XT-30 to the BotBrain's male XT-30 pigtail, pass the RJ45 through the BotBrain's bottom hole and connect it to the Jetson. Then tuck the excess cable under the interface and fit the BotBrain onto the threaded inserts, with the front camera facing the front of the Tita.
+
+<p align="center">
+  <img src="images/tita_mount_06.jpg" alt="tita_mount_06" width="60%">
+</p>
+
+**3.6** Tighten one printed screw on each side.
+
+<table align="center">
+  <tr>
+    <td align="center" width="50%">
+      <img src="images/tita_mount_07.jpg" alt="tita_mount_07" width="100%"><br>
+      <sub>Right side</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="images/tita_mount_08.jpg" alt="tita_mount_08" width="100%"><br>
+      <sub>Left side</sub>
+    </td>
+  </tr>
+</table>
+
+**3.7** Place the lid on the BotBrain using the alignment flanges and tighten the rear screw.
+
+<p align="center">
+  <img src="images/tita_mount_09.jpg" alt="tita_mount_09" width="45%">
+</p>
+
 
 ---
 
-##### Step 2: Prepare the Interface
+## License
 
-**Tasks:**
-1. Remove all support material
-2. Sand any rough edges
-
----
-
-##### Step 3: Mount to Robot
-
-**Tasks:**
-
-1. Slide the interface onto Tita's rails until the interface screw hole is aligned with Tita's mounting point
-![tita_mount_01](../docs/images/mechanics/tita_mount_01.png)
-
-2. Pass the cable with the power and ethernet connectors through the front opening of the interface
-![tita_mount_02](../docs/images/mechanics/tita_mount_02.png)
-
-3. Connect the Ethernet cable to the Botbrain and tighten 4 thread forming M3x10 screws to ensure the component's stability
-![tita_mount_03](../docs/images/mechanics/tita_mount_03.png)
+> ❗ **Important**
+>
+> The hardware (the parts, this guide, the photos and the diagrams) is licensed under the **CERN Open Hardware Licence Version 2 – Strongly Reciprocal (CERN-OHL-S-2.0)**. See the [LICENSE](LICENSE). The Tita schematic in `hardware/Tita/third_party/` is third-party and keeps its own license.
+>
+> The rest of the repository (software and documentation) is under AGPL-3.0; see [LICENSING.md](../docs/LICENSING.md).
 
 ---
 
-##### Step 4: Attach BotBrain
+<p align="center">Made with 💜 in Brazil</p>
 
-**Tasks:**
-1. Connect the power and ethernet cables to the BotBrain
-2. Position the BotBrain using the alignment pins and secure all of the screws
-
----
+<p align="right">
+  <img src="../docs/images/brand/icon.png" width="110">
+</p>

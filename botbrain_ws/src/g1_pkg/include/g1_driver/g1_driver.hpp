@@ -3,26 +3,32 @@
 
 #include <cmath>
 #include <mutex>
+#include <atomic>
+#include <chrono>
 #include <memory>
 #include <thread>
 #include <iomanip>
 #include <fstream>
-#include <unistd.h>  
+#include <unistd.h>
 #include <iostream>
 #include "types.hpp"
-#include <algorithm> 
+#include <algorithm>
 #include <filesystem>
 #include <shared_mutex>
 
 // Unitree robot
 #include <unitree/robot/g1/loco/g1_loco_client.hpp>
 #include <unitree/robot/g1/loco/g1_loco_api.hpp>
+#include <unitree/robot/g1/arm/g1_arm_action_client.hpp>
 #include <unitree/robot/channel/channel_publisher.hpp>
 #include <unitree/robot/channel/channel_subscriber.hpp>
 
 // Unitree IDL
-#include <unitree/idl/hg/LowCmd_.hpp>
 #include <unitree/idl/hg/LowState_.hpp>
+#include <unitree/idl/hg/BmsState_.hpp>
+// NOTE: the G1 firmware publishes odometry using the Go2-shaped SportModeState_
+// message (unitree_go, not unitree_hg) — see TOPIC_ODOM_STATE in types.hpp.
+#include <unitree/idl/go2/SportModeState_.hpp>
 
 // Simple thread-safe buffer for the latest value of type T.
 template <typename T>
@@ -54,31 +60,33 @@ private:
 class G1Driver
 {
 private:
-    uint8_t mode_machine_{0};  // Last machine mode received from low state.
-    std::atomic<bool> weight_is_one_{false};  // True when arm weight joint has reached 1.0.
+    std::atomic<uint8_t> mode_machine_{0};  // Last machine mode (G1 type) received from low state; 0 until the first message.
 
-    DataBuffer<MotorState>  motor_state_buffer_; // Latest motor state (positions/velocities).
+    DataBuffer<MotorState>   motor_state_buffer_; // Latest motor state (positions/velocities).
+    DataBuffer<G1LowState>   low_state_buffer_;    // Latest IMU state (from rt/lowstate).
+    DataBuffer<G1BmsState>   bms_state_buffer_;    // Latest battery state (from rt/bmsstate).
+    DataBuffer<G1OdomState> odom_state_buffer_;  // Latest odometry state (from rt/odommodestate).
 
     std::unique_ptr<unitree::robot::g1::LocoClient> client_; // High-level loco client (walking/FSM).
 
+    // Unitree preset arm actions client (clap, face wave, ...).
+    std::unique_ptr<unitree::robot::g1::G1ArmActionClient> arm_action_client_;
+
     // Publisher for low-level commands.
-    unitree::robot::ChannelPublisherPtr<unitree_hg::msg::dds_::LowCmd_> lowcmd_publisher_;
 
     // Subscriber for low-level state.
     unitree::robot::ChannelSubscriberPtr<unitree_hg::msg::dds_::LowState_> lowstate_subscriber_;
 
-    // Motor type for each joint, used to set KP/KD.
-    std::array<MotorType, G1_NUM_MOTOR> g1_motor_type_
-    {
-        // legs
-        GearboxM, GearboxM, GearboxM, GearboxL, GearboxS, GearboxS,
-        GearboxM, GearboxM, GearboxM, GearboxL, GearboxS, GearboxS,
-        // waist
-        GearboxM, GearboxS, GearboxS,
-        // arms
-        GearboxS, GearboxS, GearboxS, GearboxS, GearboxS, GearboxS, GearboxS,
-        GearboxS, GearboxS, GearboxS, GearboxS, GearboxS, GearboxS, GearboxS
-    };
+    // Subscriber for battery state (separate DDS topic — see TOPIC_BMS_STATE in types.hpp).
+    unitree::robot::ChannelSubscriberPtr<unitree_hg::msg::dds_::BmsState_> bmsstate_subscriber_;
+
+    // Subscriber for odometry state (Go2-shaped message — see TOPIC_ODOM_STATE in types.hpp).
+    unitree::robot::ChannelSubscriberPtr<unitree_go::msg::dds_::SportModeState_> odomstate_subscriber_;
+
+    // Throttle bookkeeping (30 Hz decimation, mirrors GO2Driver).
+    std::chrono::steady_clock::time_point last_low_state_time_{};
+    std::chrono::steady_clock::time_point last_bms_state_time_{};
+    std::chrono::steady_clock::time_point last_odom_state_time_{};
 
 public:
     // Initializes Unitree DDS ChannelFactory once.
@@ -89,16 +97,32 @@ public:
 
     // ─────────────── Loco client (walking / FSM) ───────────────
 
-    // Initialize low-level channels for arm/waist control.
-    bool init_loco_client(int speed_mode, bool keep_move);
-
     /**
-     * @brief Initialize locomotion client and set basic parameters.
+     * @brief Initialize the locomotion client and set basic parameters.
      * @param speed_mode Speed mode index.
      * @param keep_move  Enable or disable continuous gait.
      * @return true on success, false on failure.
     */
+    bool init_loco_client(int speed_mode, bool keep_move);
+
+    // Subscribe to rt/lowstate, the source of motor, IMU and temperature data.
     bool init_low_level();
+
+    // Initialize the battery-state subscriber (rt/bmsstate). Non-fatal to overall
+    // driver init if it fails — battery reporting is best-effort.
+    bool init_bms_client();
+
+    // Initialize the odometry-state subscriber (rt/odommodestate). Fatal to overall
+    // driver init if it fails — without it there is no position/velocity for odom + TF.
+    bool init_odom_client();
+
+    // Initialize the Unitree preset arm actions client. Non-fatal to overall driver
+    // init if it fails — only the preset gestures become unavailable.
+    bool init_arm_action_client();
+
+    // Execute a Unitree preset arm action by id (see ArmAction in types.hpp).
+    // Returns the SDK rc (0 = success), or -1 if the client is not initialized.
+    int execute_arm_action(int action_id);
 
     //Set FSM ID.
     int set_fsm_id(int fsm_id);
@@ -136,60 +160,38 @@ public:
     // Stop base motion.
     int stop_move();
 
-    // ─────────────── Upper body / arms ───────────────
+    // ─────────────── State access (only valid after init_low_level / init_bms_client) ───────────────
 
-    // Smoothly reduce the arm weight from 1.0 to 0.0.
-    bool release_arm_joints();
+    // Latest IMU state (from rt/lowstate), or nullptr if not received yet.
+    std::shared_ptr<const G1LowState> GetLowState() const;
 
-    /**
-     * @brief Get current upper body pose from motor state.
-     * @param out_pose Filled with waist and arm joint angles.
-     * @return true if motor state is available, false otherwise.
-     */
-    bool get_upper_body_pose(UpperBodyPose & out_pose);
+    // Latest battery state (from rt/bmsstate), or nullptr if not received yet.
+    std::shared_ptr<const G1BmsState> GetBmsState() const;
 
-    /**
-     * @brief Move arms/waist to the target pose with a smooth motion.
-     * @param target_pose_in Target joint angles (clamped internally).
-     * @return true on success, false if motor state is missing.
-     */
-    bool set_arm_joints(const UpperBodyPose& target_pose_in);
+    // Latest motor state (positions/velocities for all G1_NUM_MOTOR joints, from
+    // rt/lowstate), or nullptr if not received yet.
+    std::shared_ptr<const MotorState> GetMotorState() const;
 
-    /**
-     * @brief Publish a low-level command for upper body and weight joint.
-     * @param pose   Target waist and arm joints.
-     * @param weight Weight value in [0, 1].
-     */
-    void publish_upper_body_cmd(const UpperBodyPose& pose, float weight);
+    // Latest odometry state (from rt/odommodestate), or nullptr if not received yet.
+    std::shared_ptr<const G1OdomState> GetOdomState() const;
+
+    // Latest G1 type (LowState_.mode_machine, from rt/lowstate), or 0 if not received yet.
+    uint8_t GetModeMachine() const;
 
 private:
     // Low State Callback function
     void low_state_callback(const void* message);
 
+    // Battery State Callback function
+    void bms_state_callback(const void* message);
+
+    // Odom State Callback function
+    void odom_state_callback(const void* message);
+
     // ─────────────── Utils functions ───────────────
 
-    // Get KD gain for a motor type.
-    float get_motor_kd(MotorType type);
-
-    // Get KP gain for a motor type.
-    float get_motor_kp(MotorType type);
-
-    // Clamp pose values to joint limits.
-    void clamp_pose(UpperBodyPose & pose) const;
-
-    // Compute CRC32 for LowCmd_ / LowState_ messages.
+    // Compute CRC32 for LowState_ messages.
     inline uint32_t crc3_2_core(uint32_t *ptr, uint32_t len);
-
-    // Fill one joint command entry in LowCmd_.
-    inline void set_joint_cmd(unitree_hg::msg::dds_::LowCmd_& cmd, int idx, float q);
-
-    /**
-     * @brief Linear interpolation between two poses.
-     * @param a First pose.
-     * @param b Second pose.
-     * @param t Factor in [0, 1].
-     */
-    UpperBodyPose smooth_pose(const UpperBodyPose& a, const UpperBodyPose& b, float t) const;
 };
 
 #endif // G1DRIVER_HPP

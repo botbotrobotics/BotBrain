@@ -1,18 +1,34 @@
 'use client';
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useRobotConnection } from '@/contexts/RobotConnectionContext';
 import { ZoomIn, ZoomOut, RotateCcw, Navigation, Home } from 'lucide-react';
 import useOccupancyGrid from '@/hooks/ros/useOccupancyGrid';
 import useMapPose from '@/hooks/ros/useMapPose';
 import useInitialPose from '@/hooks/ros/useInitialPose';
 import { useNotifications } from '@/contexts/NotificationsContext';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { FadeOnApproach } from '@/components/ui/fade-on-approach';
+import { clusterPins, getZoneColor, type CanvasPin, type PinCluster } from '@/utils/pin-clustering';
+
+export interface MemoryPin {
+  id: string;
+  pose_x: number;
+  pose_y: number;
+  zone_label: string | null;
+  description: string;
+  objectCount: number;
+}
 
 interface SimpleMapViewProps {
   className?: string;
   isMapping?: boolean;
   isSettingHome?: boolean;
   onHomeSet?: (position: {x: number, y: number, theta: number}) => void;
+  memoryPins?: MemoryPin[];
+  selectedMemoryId?: string | null;
+  onMemoryPinClick?: (id: string) => void;
+  onPinHover?: (pin: { id: string; screenX: number; screenY: number } | null) => void;
 }
 
 interface ViewState {
@@ -24,9 +40,10 @@ interface ViewState {
   dragStartY: number;
 }
 
-export default function SimpleMapView({ className = '', isMapping = false, isSettingHome = false, onHomeSet }: SimpleMapViewProps) {
+export default function SimpleMapView({ className = '', isMapping = false, isSettingHome = false, onHomeSet, memoryPins, selectedMemoryId, onMemoryPinClick, onPinHover }: SimpleMapViewProps) {
   const { connection } = useRobotConnection();
   const { dispatch: notificationDispatch } = useNotifications();
+  const { t } = useLanguage();
   const { publishInitialPose } = useInitialPose();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -51,6 +68,19 @@ export default function SimpleMapView({ className = '', isMapping = false, isSet
   // Set Home mode state
   const [isDraggingHome, setIsDraggingHome] = useState(false);
   const [tempHomePose, setTempHomePose] = useState<{ x: number; y: number; theta: number } | null>(null);
+
+  // Track mouse movement for click vs drag disambiguation
+  const mouseDownPosRef = useRef<{ x: number; y: number } | null>(null);
+
+  // Store rendered pin positions for click hit-testing
+  const renderedPinsRef = useRef<{ id: string; canvasX: number; canvasY: number }[]>([]);
+
+  // Store memory pins ref for render loop
+  const memoryPinsRef = useRef(memoryPins);
+  useEffect(() => { memoryPinsRef.current = memoryPins; }, [memoryPins]);
+
+  const selectedMemoryIdRef = useRef(selectedMemoryId);
+  useEffect(() => { selectedMemoryIdRef.current = selectedMemoryId; }, [selectedMemoryId]);
 
   // Store robot pose in a ref to access in render loop without causing re-creation
   const robotPoseRef = useRef(robotPose);
@@ -372,6 +402,112 @@ export default function SimpleMapView({ className = '', isMapping = false, isSet
       ctx.restore();
     }
 
+    // Draw memory pins
+    if (memoryPinsRef.current && memoryPinsRef.current.length > 0 && occupancyGrid) {
+      const origin = occupancyGrid.info.origin;
+      const pinsWithCanvas: CanvasPin[] = memoryPinsRef.current
+        .filter(p => p.pose_x != null && p.pose_y != null)
+        .map(p => ({
+          id: p.id,
+          canvasX: mapOffsetX + (p.pose_x - origin.position.x) / resolution,
+          canvasY: mapOffsetY + (mapHeight - (p.pose_y - origin.position.y) / resolution),
+          zone_label: p.zone_label,
+          description: p.description,
+          objectCount: p.objectCount,
+        }));
+
+      const cellSize = 40 / viewState.scale;
+      const clusters = clusterPins(pinsWithCanvas, cellSize);
+      const newRenderedPins: { id: string; canvasX: number; canvasY: number }[] = [];
+
+      for (const cluster of clusters) {
+        if (cluster.isCluster) {
+          // Draw cluster circle
+          const clusterSize = Math.min(10 + cluster.pins.length * 2, 22) / viewState.scale;
+          ctx.save();
+          ctx.translate(cluster.centerX, cluster.centerY);
+
+          // Glow
+          ctx.globalAlpha = 0.3;
+          ctx.fillStyle = '#8b5cf6';
+          ctx.shadowColor = '#8b5cf6';
+          ctx.shadowBlur = 8 / viewState.scale;
+          ctx.beginPath();
+          ctx.arc(0, 0, clusterSize * 1.3, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Main circle
+          ctx.globalAlpha = 0.85;
+          ctx.fillStyle = '#7c3aed';
+          ctx.shadowBlur = 0;
+          ctx.beginPath();
+          ctx.arc(0, 0, clusterSize, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Border
+          ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+          ctx.lineWidth = 1.5 / viewState.scale;
+          ctx.stroke();
+
+          // Count text
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = 'white';
+          ctx.font = `bold ${Math.max(10, 12) / viewState.scale}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(cluster.pins.length), 0, 0);
+
+          ctx.restore();
+
+          // Register all pins in cluster for hit testing
+          for (const pin of cluster.pins) {
+            newRenderedPins.push({ id: pin.id, canvasX: cluster.centerX, canvasY: cluster.centerY });
+          }
+        } else {
+          // Draw individual pin
+          const pin = cluster.pins[0];
+          const isSelected = selectedMemoryIdRef.current === pin.id;
+          const pinSize = (isSelected ? 10 : 7) / viewState.scale;
+          const color = getZoneColor(pin.zone_label);
+
+          ctx.save();
+          ctx.translate(pin.canvasX, pin.canvasY);
+
+          // Glow for selected
+          if (isSelected) {
+            ctx.globalAlpha = 0.4;
+            ctx.fillStyle = color;
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 12 / viewState.scale;
+            ctx.beginPath();
+            ctx.arc(0, 0, pinSize * 1.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Pin dot
+          ctx.globalAlpha = 0.9;
+          ctx.fillStyle = color;
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 4 / viewState.scale;
+          ctx.beginPath();
+          ctx.arc(0, 0, pinSize, 0, Math.PI * 2);
+          ctx.fill();
+
+          // White border
+          ctx.strokeStyle = isSelected ? 'white' : 'rgba(255,255,255,0.7)';
+          ctx.lineWidth = (isSelected ? 2 : 1.2) / viewState.scale;
+          ctx.shadowBlur = 0;
+          ctx.stroke();
+
+          ctx.restore();
+
+          newRenderedPins.push({ id: pin.id, canvasX: pin.canvasX, canvasY: pin.canvasY });
+        }
+      }
+
+      renderedPinsRef.current = newRenderedPins;
+    }
+
     // Draw temporary home position while dragging
     if (tempHomePose && occupancyGrid.info.origin) {
       const x = mapOffsetX + (tempHomePose.x - occupancyGrid.info.origin.position.x) / resolution;
@@ -502,7 +638,9 @@ export default function SimpleMapView({ className = '', isMapping = false, isSet
     e.preventDefault();
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return;
-    
+
+    mouseDownPosRef.current = { x: e.clientX, y: e.clientY };
+
     if (isSettingHome && occupancyGrid) {
       // Start setting home position with drag for orientation
       const worldPos = screenToWorld(e.clientX, e.clientY);
@@ -573,11 +711,55 @@ export default function SimpleMapView({ className = '', isMapping = false, isSet
       setIsDraggingHome(false);
       setTempHomePose(null);
     } else {
+      // Check if this was a click (not a drag) for pin hit-testing
+      const downPos = mouseDownPosRef.current;
+      const wasDrag = downPos && (Math.abs(e.clientX - downPos.x) > 4 || Math.abs(e.clientY - downPos.y) > 4);
+
+      if (!wasDrag && onMemoryPinClick && renderedPinsRef.current.length > 0 && canvasRef.current && containerRef.current) {
+        const rect = canvasRef.current.getBoundingClientRect();
+        const container = containerRef.current;
+        const containerWidth = container.clientWidth;
+        const containerHeight = container.clientHeight;
+
+        // Convert screen click to canvas world coords
+        const clickCanvasX = (e.clientX - rect.left - containerWidth / 2 - viewState.translateX) / viewState.scale;
+        const clickCanvasY = (e.clientY - rect.top - containerHeight / 2 - viewState.translateY) / viewState.scale;
+
+        const hitRadius = 15 / viewState.scale;
+        let closestPin: string | null = null;
+        let closestDist = Infinity;
+
+        for (const rp of renderedPinsRef.current) {
+          const dx = rp.canvasX - clickCanvasX;
+          const dy = rp.canvasY - clickCanvasY;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < hitRadius && dist < closestDist) {
+            closestDist = dist;
+            closestPin = rp.id;
+          }
+        }
+
+        if (closestPin) {
+          onMemoryPinClick(closestPin);
+
+          // Compute screen position for hover preview
+          if (onPinHover) {
+            const rp = renderedPinsRef.current.find(p => p.id === closestPin);
+            if (rp) {
+              const screenX = rp.canvasX * viewState.scale + viewState.translateX + containerWidth / 2;
+              const screenY = rp.canvasY * viewState.scale + viewState.translateY + containerHeight / 2;
+              onPinHover({ id: closestPin, screenX, screenY });
+            }
+          }
+        }
+      }
+
       setViewState(prev => ({
         ...prev,
         isDragging: false
       }));
     }
+    mouseDownPosRef.current = null;
   };
 
   const handleMouseLeave = () => {
@@ -712,27 +894,33 @@ export default function SimpleMapView({ className = '', isMapping = false, isSet
         {error && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/50">
             <div className="text-red-400 text-center">
-              <p>Failed to load map</p>
+              <p>{t('mapsPage', 'failedToLoadMap')}</p>
               <p className="text-sm mt-2">{error}</p>
             </div>
           </div>
         )}
         
+        {/* Info boxes over the map use FadeOnApproach: they let clicks
+            through and fade while the pointer is near, so they never hide or
+            block the part of the map under them. */}
+
         {/* Instructions for Set Home mode */}
         {isSettingHome && (
-          <div className="absolute top-4 left-4 bg-green-500/90 text-white px-3 py-2 rounded-lg backdrop-blur-sm">
-            <p className="text-sm font-medium">Setting Home Position</p>
-            <p className="text-xs mt-1">Click on map to place • Drag to set orientation • ESC to cancel</p>
-          </div>
+          <FadeOnApproach className="absolute top-4 left-4 bg-green-500/90 text-white px-3 py-2 rounded-lg backdrop-blur-sm">
+            <p className="text-sm font-medium">{t('mapsPage', 'setHomePosition')}</p>
+            <p className="text-xs mt-1">
+              {t('mapsPage', 'setHomePositionHint')} • {t('mapsPage', 'pressEscToCancel')}
+            </p>
+          </FadeOnApproach>
         )}
 
         {/* Robot Position Display */}
         {robotPose && (
-          <div className="absolute bottom-4 left-4 bg-black/70 text-white px-3 py-2 rounded-lg backdrop-blur-sm">
+          <FadeOnApproach className="absolute bottom-4 left-4 bg-black/70 text-white px-3 py-2 rounded-lg backdrop-blur-sm">
             <p className="text-xs font-mono">
               Position: ({robotPose.x.toFixed(2)}, {robotPose.y.toFixed(2)})
             </p>
-          </div>
+          </FadeOnApproach>
         )}
 
         {/* Controls */}
@@ -783,23 +971,16 @@ export default function SimpleMapView({ className = '', isMapping = false, isSet
           </button>
         </div>
         
-        {/* Status indicators */}
-        <div className="absolute bottom-4 left-4 flex flex-col gap-2">
+        {/* Status indicators — bottom right, so they no longer sit on top of
+            the robot position box in the bottom-left corner */}
+        <FadeOnApproach className="absolute bottom-4 right-4 flex flex-col gap-2">
           {/* Connection status */}
           {connection && (
             <div className="px-3 py-1 bg-green-500/20 backdrop-blur-sm rounded-lg">
-              <span className="text-xs text-green-400">Map Connected</span>
+              <span className="text-xs text-green-400">{t('mapsPage', 'mapConnected')}</span>
             </div>
           )}
-          {/* Instructions when setting home */}
-          {isSettingHome && (
-            <div className="px-3 py-2 bg-blue-500/20 backdrop-blur-sm rounded-lg">
-              <p className="text-xs text-blue-300">
-                Click to set home position • Drag to set orientation • ESC to cancel
-              </p>
-            </div>
-          )}
-        </div>
+        </FadeOnApproach>
       </div>
     </div>
   );

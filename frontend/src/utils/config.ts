@@ -7,8 +7,19 @@ interface ConfigValues {
   gamepadMappings: Record<number, string>;
   gamepadAxisMappings: Record<string, string>;
   joystickVisualizationOnly: boolean;
-  // Additional config values can be added here in the future
+  joystickXZOnly: boolean;
+  anthropicApiKey: string;
+  openaiApiKey: string;
+  geminiApiKey: string;
+  agentProvider: 'anthropic' | 'openai' | 'gemini';
+  agentModel: string;
+  // Desktop robot command bar: the page edge it is docked to, and whether its
+  // actions stay open
+  commandBarDock: CommandBarDock;
+  commandBarPinned: boolean;
 }
+
+export type CommandBarDock = 'right' | 'bottom' | 'left';
 
 // Default gamepad button mappings
 const DEFAULT_GAMEPAD_MAPPINGS: Record<number, string> = {
@@ -38,6 +49,14 @@ const DEFAULT_CONFIG: ConfigValues = {
   gamepadMappings: DEFAULT_GAMEPAD_MAPPINGS,
   gamepadAxisMappings: DEFAULT_GAMEPAD_AXIS_MAPPINGS,
   joystickVisualizationOnly: false,
+  joystickXZOnly: false,
+  anthropicApiKey: '',
+  openaiApiKey: '',
+  geminiApiKey: '',
+  agentProvider: 'anthropic',
+  agentModel: 'claude-sonnet-5',
+  commandBarDock: 'right',
+  commandBarPinned: false,
 };
 
 /**
@@ -113,6 +132,39 @@ export function getConfig<K extends keyof ConfigValues>(key: K): ConfigValues[K]
         }
         return DEFAULT_CONFIG.joystickVisualizationOnly as ConfigValues[K];
 
+      case 'joystickXZOnly':
+        if (typeof parsed === 'boolean') {
+          return parsed as ConfigValues[K];
+        }
+        return DEFAULT_CONFIG.joystickXZOnly as ConfigValues[K];
+
+      case 'commandBarDock':
+        if (parsed === 'right' || parsed === 'bottom' || parsed === 'left') {
+          return parsed as ConfigValues[K];
+        }
+        return DEFAULT_CONFIG.commandBarDock as ConfigValues[K];
+
+      case 'commandBarPinned':
+        if (typeof parsed === 'boolean') {
+          return parsed as ConfigValues[K];
+        }
+        return DEFAULT_CONFIG.commandBarPinned as ConfigValues[K];
+
+      case 'anthropicApiKey':
+      case 'openaiApiKey':
+      case 'geminiApiKey':
+      case 'agentModel':
+        if (typeof parsed === 'string') {
+          return parsed as ConfigValues[K];
+        }
+        return DEFAULT_CONFIG[key] as ConfigValues[K];
+
+      case 'agentProvider':
+        if (parsed === 'anthropic' || parsed === 'openai' || parsed === 'gemini') {
+          return parsed as ConfigValues[K];
+        }
+        return DEFAULT_CONFIG.agentProvider as ConfigValues[K];
+
       default:
         return parsed as ConfigValues[K];
     }
@@ -151,7 +203,15 @@ export function getAllConfig(): ConfigValues {
     gamepadMappings: getConfig('gamepadMappings'),
     gamepadAxisMappings: getConfig('gamepadAxisMappings'),
     joystickVisualizationOnly: getConfig('joystickVisualizationOnly'),
+    joystickXZOnly: getConfig('joystickXZOnly'),
+    anthropicApiKey: getConfig('anthropicApiKey'),
+    openaiApiKey: getConfig('openaiApiKey'),
+    geminiApiKey: getConfig('geminiApiKey'),
+    agentProvider: getConfig('agentProvider'),
+    agentModel: getConfig('agentModel'),
+    commandBarDock: getConfig('commandBarDock'),
+    commandBarPinned: getConfig('commandBarPinned'),
   };
 
   return config;
-} 
+}

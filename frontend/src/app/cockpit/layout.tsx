@@ -3,6 +3,7 @@
 import RobotHeader from '@/components/robot-header';
 import SeparatorLine from '@/components/ui/separator-line';
 import { ExtrasBar } from '@/components/extras-bar';
+import { COMMAND_RAIL_GUTTER_CLASS } from '@/components/robot-command-bar';
 
 export default function RobotHomeLayout({
   children,
@@ -17,7 +18,7 @@ export default function RobotHomeLayout({
       <RobotHeader />
       <SeparatorLine />
       <ExtrasBar />
-      <main className="p-0 relative z-0 h-[calc(100vh-70px-12px)] overflow-hidden">
+      <main className={`p-0 relative z-0 h-[calc(100vh-70px)] overflow-hidden ${COMMAND_RAIL_GUTTER_CLASS}`}>
         {children}
       </main>
     </div>

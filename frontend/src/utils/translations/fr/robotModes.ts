@@ -1,0 +1,15 @@
+export const robotModes = {
+  idle: 'Inactif',
+  balanceStand: 'Équilibre debout',
+  obstacleAvoidance: 'Évitement d\'obstacles',
+  emergency: 'Mode urgence',
+  pose: 'Pose',
+  locomotion: 'En mouvement',
+  lieDown: 'Couché',
+  jointLock: 'Verrouillage articulaire',
+  damping: 'Amortissement',
+  recoveryStand: 'Relevé automatique',
+  sit: 'Assis',
+  frontFlip: 'Salto avant',
+  frontJump: 'Saut avant',
+} as const;

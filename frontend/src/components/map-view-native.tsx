@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, forwardRef, useImperativeHandle } from 'react';
 import { useRobotConnection } from '@/contexts/RobotConnectionContext';
 import { MapPin, Map as MapIcon, ZoomIn, ZoomOut, RotateCcw, Navigation, Square, Route } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -8,9 +8,44 @@ import useOccupancyGrid from '@/hooks/ros/useOccupancyGrid';
 import useMapPose from '@/hooks/ros/useMapPose';
 import useNav2Goal from '@/hooks/ros/useNav2Goal';
 import useRosNavPlan from '@/hooks/ros/useRosNavPlan';
+import useInitialPose from '@/hooks/ros/useInitialPose';
+import { useControlPermission } from '@/hooks/useControlPermission';
+import { useActiveCommand, useCommandScreen } from '@/contexts/ActiveCommandContext';
+
+// Screen this map registers as the origin of its goals
+const COMMAND_ORIGIN = 'map-view-native';
+
+export interface MapViewNativeHandle {
+  enterGoalMode: () => void;
+  cancelGoalMode: () => void;
+  recenter: () => void;
+  stopNavigation: () => void;
+  confirmPendingGoal: () => void;
+  cancelPendingGoal: () => void;
+  /** Relocalization: tap+drag on the map publishes /initialpose */
+  enterInitialPoseMode: () => void;
+  cancelInitialPoseMode: () => void;
+}
+
+export interface PendingGoalInfo {
+  x: number;
+  y: number;
+  theta: number;
+}
 
 interface MapViewNativeProps {
   className?: string;
+  hideDefaultChrome?: boolean;
+  defaultShowNavPlan?: boolean;
+  /** When true, tapping in goal mode stages a pending goal instead of publishing immediately. */
+  deferGoalPublish?: boolean;
+  /** Overlay the local costmap (/local_costmap/costmap) on the map. */
+  showCostmap?: boolean;
+  onIsGoalModeChange?: (active: boolean) => void;
+  onIsNavigatingChange?: (active: boolean) => void;
+  onCanControlChange?: (canControl: boolean) => void;
+  onPendingGoalChange?: (goal: PendingGoalInfo | null) => void;
+  onIsInitialPoseModeChange?: (active: boolean) => void;
 }
 
 interface ViewState {
@@ -28,7 +63,21 @@ interface GoalPosition {
   theta: number;
 }
 
-export default function MapViewNative({ className = '' }: MapViewNativeProps) {
+const MapViewNative = forwardRef<MapViewNativeHandle, MapViewNativeProps>(function MapViewNative(
+  {
+    className = '',
+    hideDefaultChrome = false,
+    defaultShowNavPlan = false,
+    deferGoalPublish = false,
+    showCostmap = false,
+    onIsGoalModeChange,
+    onIsNavigatingChange,
+    onCanControlChange,
+    onPendingGoalChange,
+    onIsInitialPoseModeChange,
+  },
+  ref
+) {
   const { connection } = useRobotConnection();
   const { t } = useLanguage();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -36,21 +85,70 @@ export default function MapViewNative({ className = '' }: MapViewNativeProps) {
   const animationFrameRef = useRef<number | undefined>(undefined);
   const mapTopic = '/map';
   const { occupancyGrid, isLoading, error } = useOccupancyGrid({ topicName: mapTopic });
-  
+
   // Get robot position in map frame
   const robotPose = useMapPose();
-  
+
   // Get navigation plan
   const { navPlan } = useRosNavPlan('/plan');
-  const [showNavPlan, setShowNavPlan] = useState(false);
-  
+  const [showNavPlan, setShowNavPlan] = useState(defaultShowNavPlan);
+
   // Navigation goal functionality
   const { publishGoal, cancelNavigation, isConnected: nav2Connected } = useNav2Goal();
+
+  // Relocalization (initial pose) publishing
+  const { publishInitialPose } = useInitialPose();
+
+  // Local costmap overlay — only subscribed while enabled
+  const { occupancyGrid: localCostmap } = useOccupancyGrid({
+    topicName: '/local_costmap/costmap',
+    enabled: showCostmap,
+  });
+  const costmapCacheRef = useRef<{
+    grid: typeof localCostmap;
+    canvas: HTMLCanvasElement;
+  } | null>(null);
+
+  // Control permission check
+  const { canControl } = useControlPermission();
+
   const [isGoalMode, setIsGoalMode] = useState(false);
+  const [isInitialPoseMode, setIsInitialPoseMode] = useState(false);
   const [goalPosition, setGoalPosition] = useState<GoalPosition | null>(null);
-  const [isNavigating, setIsNavigating] = useState(false);
   const [isDraggingGoal, setIsDraggingGoal] = useState(false);
   const [tempGoalPosition, setTempGoalPosition] = useState<GoalPosition | null>(null);
+  const [pendingGoal, setPendingGoal] = useState<GoalPosition | null>(null);
+
+  // A goal this map sent, also after the map was reopened
+  const { command, isOwnedBy } = useActiveCommand();
+  useCommandScreen(COMMAND_ORIGIN);
+  const isNavigating = isOwnedBy(COMMAND_ORIGIN);
+
+  // Draw that goal again when the map reopens while the robot still drives to it
+  const ownGoal = isNavigating ? command?.target ?? null : null;
+  useEffect(() => {
+    if (ownGoal) setGoalPosition(prev => prev ?? ownGoal);
+  }, [ownGoal]);
+
+  useEffect(() => {
+    onIsGoalModeChange?.(isGoalMode);
+  }, [isGoalMode, onIsGoalModeChange]);
+
+  useEffect(() => {
+    onIsNavigatingChange?.(isNavigating);
+  }, [isNavigating, onIsNavigatingChange]);
+
+  useEffect(() => {
+    onCanControlChange?.(canControl);
+  }, [canControl, onCanControlChange]);
+
+  useEffect(() => {
+    onPendingGoalChange?.(pendingGoal);
+  }, [pendingGoal, onPendingGoalChange]);
+
+  useEffect(() => {
+    onIsInitialPoseModeChange?.(isInitialPoseMode);
+  }, [isInitialPoseMode, onIsInitialPoseModeChange]);
   
   // Log pose updates to verify they're coming through
   useEffect(() => {
@@ -149,10 +247,64 @@ export default function MapViewNative({ className = '' }: MapViewNativeProps) {
     const tempCtx = tempCanvas.getContext('2d');
     if (tempCtx) {
       tempCtx.putImageData(imageData, 0, 0);
-      
+
       // Draw the map image
       ctx.imageSmoothingEnabled = false; // Crisp pixels when zoomed
       ctx.drawImage(tempCanvas, mapOffsetX, mapOffsetY);
+    }
+
+    // Draw local costmap overlay on top of the map
+    if (showCostmap && localCostmap && localCostmap.info.origin && occupancyGrid.info.origin) {
+      // Rasterize only when the costmap message changes (render loop runs per-frame)
+      if (costmapCacheRef.current?.grid !== localCostmap) {
+        const cW = localCostmap.info.width;
+        const cH = localCostmap.info.height;
+        const costCanvas = document.createElement('canvas');
+        costCanvas.width = cW;
+        costCanvas.height = cH;
+        const costCtx = costCanvas.getContext('2d');
+        if (costCtx) {
+          const costImage = costCtx.createImageData(cW, cH);
+          const cData = costImage.data;
+          for (let y = 0; y < cH; y++) {
+            for (let x = 0; x < cW; x++) {
+              const srcIdx = y * cW + x;
+              // Flip Y axis, same convention as the map image
+              const dstIdx = ((cH - 1 - y) * cW + x) * 4;
+              const v = localCostmap.data[srcIdx];
+              if (v > 0) {
+                // Low cost = blue-ish, lethal = red
+                const t = Math.min(v, 100) / 100;
+                cData[dstIdx] = Math.round(80 + 175 * t);
+                cData[dstIdx + 1] = 60;
+                cData[dstIdx + 2] = Math.round(255 * (1 - t));
+                cData[dstIdx + 3] = Math.round(90 + 110 * t);
+              }
+            }
+          }
+          costCtx.putImageData(costImage, 0, 0);
+          costmapCacheRef.current = { grid: localCostmap, canvas: costCanvas };
+        }
+      }
+
+      const cache = costmapCacheRef.current;
+      if (cache) {
+        const cRes = localCostmap.info.resolution;
+        const scaleFactor = cRes / resolution;
+        const widthPx = localCostmap.info.width * scaleFactor;
+        const heightPx = localCostmap.info.height * scaleFactor;
+        const offX =
+          mapOffsetX +
+          (localCostmap.info.origin.position.x - occupancyGrid.info.origin.position.x) / resolution;
+        const offY =
+          mapOffsetY +
+          mapHeight -
+          ((localCostmap.info.origin.position.y - occupancyGrid.info.origin.position.y) / resolution +
+            heightPx);
+        ctx.globalAlpha = 0.45;
+        ctx.drawImage(cache.canvas, offX, offY, widthPx, heightPx);
+        ctx.globalAlpha = 1;
+      }
     }
 
     // Draw robot pose if available (even at 0,0)
@@ -266,8 +418,11 @@ export default function MapViewNative({ className = '' }: MapViewNativeProps) {
       ctx.globalAlpha = 1; // Reset alpha
     }
 
-    // Draw navigation goal if set (or temporary goal while dragging)
-    const displayGoal = isDraggingGoal ? tempGoalPosition : goalPosition;
+    // Draw navigation goal if set (or temporary goal while dragging, or pending unpublished goal)
+    const displayGoal = isDraggingGoal
+      ? tempGoalPosition
+      : (pendingGoal ?? goalPosition);
+    const isPreview = isDraggingGoal || (!!pendingGoal && goalPosition === null);
     if (displayGoal && occupancyGrid.info.origin) {
       // Convert goal world position to map coordinates
       const goalMapX = (displayGoal.x - occupancyGrid.info.origin.position.x) / resolution;
@@ -289,22 +444,22 @@ export default function MapViewNative({ className = '' }: MapViewNativeProps) {
       const pulse = Math.sin(Date.now() * animationSpeed) * 0.2 + 0.8;
       
       // Outer ring
-      ctx.strokeStyle = isDraggingGoal ? '#3b82f6' : (isNavigating ? '#f59e0b' : '#10b981'); // Blue while dragging
+      ctx.strokeStyle = isPreview ? '#3b82f6' : (isNavigating ? '#f59e0b' : '#10b981'); // Blue while dragging
       ctx.lineWidth = 3 / viewState.scale;
-      ctx.globalAlpha = isDraggingGoal ? 0.8 : pulse;
+      ctx.globalAlpha = isPreview ? 0.8 : pulse;
       ctx.beginPath();
       ctx.arc(0, 0, goalSize * 1.5, 0, Math.PI * 2);
       ctx.stroke();
       
       // Inner circle
-      ctx.fillStyle = isDraggingGoal ? '#3b82f6' : (isNavigating ? '#f59e0b' : '#10b981');
-      ctx.globalAlpha = isDraggingGoal ? 0.2 : 0.3;
+      ctx.fillStyle = isPreview ? '#3b82f6' : (isNavigating ? '#f59e0b' : '#10b981');
+      ctx.globalAlpha = isPreview ? 0.2 : 0.3;
       ctx.beginPath();
       ctx.arc(0, 0, goalSize, 0, Math.PI * 2);
       ctx.fill();
       
       // Center dot
-      ctx.fillStyle = isDraggingGoal ? '#3b82f6' : (isNavigating ? '#f59e0b' : '#10b981');
+      ctx.fillStyle = isPreview ? '#3b82f6' : (isNavigating ? '#f59e0b' : '#10b981');
       ctx.globalAlpha = 1;
       ctx.beginPath();
       ctx.arc(0, 0, goalSize * 0.3, 0, Math.PI * 2);
@@ -312,8 +467,8 @@ export default function MapViewNative({ className = '' }: MapViewNativeProps) {
       
       // Direction indicator
       ctx.rotate(-displayGoal.theta);
-      ctx.strokeStyle = isDraggingGoal ? '#3b82f6' : (isNavigating ? '#f59e0b' : '#10b981'); // Blue while dragging
-      ctx.lineWidth = isDraggingGoal ? 3 / viewState.scale : 2 / viewState.scale;
+      ctx.strokeStyle = isPreview ? '#3b82f6' : (isNavigating ? '#f59e0b' : '#10b981'); // Blue while dragging
+      ctx.lineWidth = isPreview ? 3 / viewState.scale : 2 / viewState.scale;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.lineTo(goalSize * 2, 0); // Longer arrow while dragging
@@ -355,7 +510,7 @@ export default function MapViewNative({ className = '' }: MapViewNativeProps) {
       
       ctx.restore();
     }
-  }, [occupancyGrid, viewState, goalPosition, isNavigating, tempGoalPosition, isDraggingGoal, showNavPlan, navPlan]);
+  }, [occupancyGrid, viewState, goalPosition, isNavigating, tempGoalPosition, isDraggingGoal, pendingGoal, showNavPlan, navPlan, showCostmap, localCostmap]);
 
   // Initial scale calculation when map loads
   useEffect(() => {
@@ -397,16 +552,17 @@ export default function MapViewNative({ className = '' }: MapViewNativeProps) {
   // Handle ESC key to cancel goal dragging
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && (isDraggingGoal || isGoalMode)) {
+      if (e.key === 'Escape' && (isDraggingGoal || isGoalMode || isInitialPoseMode)) {
         setIsDraggingGoal(false);
         setTempGoalPosition(null);
         setIsGoalMode(false);
+        setIsInitialPoseMode(false);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isDraggingGoal, isGoalMode]);
+  }, [isDraggingGoal, isGoalMode, isInitialPoseMode]);
 
   // Convert screen coordinates to world coordinates
   const screenToWorld = (screenX: number, screenY: number) => {
@@ -435,8 +591,8 @@ export default function MapViewNative({ className = '' }: MapViewNativeProps) {
   const handleMouseDown = (e: React.MouseEvent) => {
     e.preventDefault();
     
-    if (isGoalMode && occupancyGrid) {
-      // Start goal setting with drag for orientation
+    if ((isGoalMode || isInitialPoseMode) && occupancyGrid) {
+      // Start goal/initial-pose setting with drag for orientation
       const worldPos = screenToWorld(e.clientX, e.clientY);
       if (worldPos) {
         const goal = { x: worldPos.x, y: worldPos.y, theta: 0 };
@@ -478,12 +634,19 @@ export default function MapViewNative({ className = '' }: MapViewNativeProps) {
 
   const handleMouseUp = () => {
     if (isDraggingGoal && tempGoalPosition) {
-      // Finalize goal with orientation
-      setGoalPosition(tempGoalPosition);
-      if (publishGoal(tempGoalPosition.x, tempGoalPosition.y, tempGoalPosition.theta)) {
-        setIsNavigating(true);
+      if (isInitialPoseMode) {
+        // Relocalization is side-effect-free for the robot — publish directly.
+        publishInitialPose(tempGoalPosition);
+        setIsInitialPoseMode(false);
+      } else if (deferGoalPublish) {
+        // Stage the goal — parent will confirm/cancel via imperative handle.
+        setPendingGoal(tempGoalPosition);
+      } else {
+        // Finalize goal with orientation immediately
+        setGoalPosition(tempGoalPosition);
+        publishGoal(tempGoalPosition.x, tempGoalPosition.y, tempGoalPosition.theta, { origin: COMMAND_ORIGIN });
+        setIsGoalMode(false);
       }
-      setIsGoalMode(false);
       setIsDraggingGoal(false);
       setTempGoalPosition(null);
     } else {
@@ -516,42 +679,75 @@ export default function MapViewNative({ className = '' }: MapViewNativeProps) {
         scale: viewState.scale
       };
     } else if (e.touches.length === 1) {
-      setViewState(prev => ({
-        ...prev,
-        isDragging: true,
-        dragStartX: e.touches[0].clientX - prev.translateX,
-        dragStartY: e.touches[0].clientY - prev.translateY
-      }));
+      if ((isGoalMode || isInitialPoseMode) && occupancyGrid) {
+        const worldPos = screenToWorld(e.touches[0].clientX, e.touches[0].clientY);
+        if (worldPos) {
+          setTempGoalPosition({ x: worldPos.x, y: worldPos.y, theta: 0 });
+          setIsDraggingGoal(true);
+        }
+      } else {
+        setViewState(prev => ({
+          ...prev,
+          isDragging: true,
+          dragStartX: e.touches[0].clientX - prev.translateX,
+          dragStartY: e.touches[0].clientY - prev.translateY
+        }));
+      }
     }
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
     e.preventDefault();
-    
+
     if (e.touches.length === 2) {
       const dx = e.touches[0].clientX - e.touches[1].clientX;
       const dy = e.touches[0].clientY - e.touches[1].clientY;
       const distance = Math.sqrt(dx * dx + dy * dy);
       const scale = touchStartRef.current.scale * (distance / touchStartRef.current.distance);
-      
+
       setViewState(prev => ({
         ...prev,
         scale: Math.max(0.1, Math.min(10, scale))
       }));
-    } else if (e.touches.length === 1 && viewState.isDragging) {
-      setViewState(prev => ({
-        ...prev,
-        translateX: e.touches[0].clientX - prev.dragStartX,
-        translateY: e.touches[0].clientY - prev.dragStartY
-      }));
+    } else if (e.touches.length === 1) {
+      if (isDraggingGoal && tempGoalPosition) {
+        const worldPos = screenToWorld(e.touches[0].clientX, e.touches[0].clientY);
+        if (worldPos) {
+          const dx = worldPos.x - tempGoalPosition.x;
+          const dy = worldPos.y - tempGoalPosition.y;
+          const theta = Math.atan2(dy, dx);
+          setTempGoalPosition(prev => prev ? { ...prev, theta } : null);
+        }
+      } else if (viewState.isDragging) {
+        setViewState(prev => ({
+          ...prev,
+          translateX: e.touches[0].clientX - prev.dragStartX,
+          translateY: e.touches[0].clientY - prev.dragStartY
+        }));
+      }
     }
   };
 
   const handleTouchEnd = () => {
-    setViewState(prev => ({
-      ...prev,
-      isDragging: false
-    }));
+    if (isDraggingGoal && tempGoalPosition) {
+      if (isInitialPoseMode) {
+        publishInitialPose(tempGoalPosition);
+        setIsInitialPoseMode(false);
+      } else if (deferGoalPublish) {
+        setPendingGoal(tempGoalPosition);
+      } else {
+        setGoalPosition(tempGoalPosition);
+        publishGoal(tempGoalPosition.x, tempGoalPosition.y, tempGoalPosition.theta, { origin: COMMAND_ORIGIN });
+        setIsGoalMode(false);
+      }
+      setIsDraggingGoal(false);
+      setTempGoalPosition(null);
+    } else {
+      setViewState(prev => ({
+        ...prev,
+        isDragging: false
+      }));
+    }
   };
 
   // Control button handlers
@@ -593,10 +789,49 @@ export default function MapViewNative({ className = '' }: MapViewNativeProps) {
 
   const handleStopNavigation = () => {
     if (cancelNavigation()) {
-      setIsNavigating(false);
       setGoalPosition(null);
     }
   };
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      enterGoalMode: () => {
+        setIsInitialPoseMode(false);
+        setIsGoalMode(true);
+      },
+      cancelGoalMode: () => {
+        setIsGoalMode(false);
+        setIsDraggingGoal(false);
+        setTempGoalPosition(null);
+        setPendingGoal(null);
+      },
+      enterInitialPoseMode: () => {
+        setIsGoalMode(false);
+        setPendingGoal(null);
+        setIsInitialPoseMode(true);
+      },
+      cancelInitialPoseMode: () => {
+        setIsInitialPoseMode(false);
+        setIsDraggingGoal(false);
+        setTempGoalPosition(null);
+      },
+      recenter: handleReset,
+      stopNavigation: handleStopNavigation,
+      confirmPendingGoal: () => {
+        if (!pendingGoal) return;
+        setGoalPosition(pendingGoal);
+        publishGoal(pendingGoal.x, pendingGoal.y, pendingGoal.theta, { origin: COMMAND_ORIGIN });
+        setIsGoalMode(false);
+        setPendingGoal(null);
+      },
+      cancelPendingGoal: () => {
+        setPendingGoal(null);
+      },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [occupancyGrid, cancelNavigation, pendingGoal, publishGoal, publishInitialPose]
+  );
 
   if (!connection.online) {
     return (
@@ -613,12 +848,14 @@ export default function MapViewNative({ className = '' }: MapViewNativeProps) {
     <div className={`w-full h-full bg-gray-100 dark:bg-botbot-dark rounded-lg overflow-hidden relative ${className}`}>
 
       {/* Navigation and zoom controls */}
+      {!hideDefaultChrome && (
       <div className="absolute top-3 right-3 z-10 flex flex-col gap-2">
         {isNavigating ? (
           <button
             onClick={handleStopNavigation}
-            className="bg-red-500 dark:bg-red-600 text-white w-8 h-8 rounded-lg border border-red-600 dark:border-red-700 shadow-sm hover:bg-red-600 dark:hover:bg-red-700 transition-colors flex items-center justify-center"
-            title="Stop navigation"
+            disabled={!canControl}
+            className={`${!canControl ? 'bg-gray-400 dark:bg-gray-600 border-gray-500 dark:border-gray-700 cursor-not-allowed' : 'bg-red-500 dark:bg-red-600 border-red-600 dark:border-red-700 hover:bg-red-600 dark:hover:bg-red-700'} text-white w-8 h-8 rounded-lg border shadow-sm transition-colors flex items-center justify-center`}
+            title={!canControl ? "Control permission required" : "Stop navigation"}
           >
             <Square className="w-4 h-4" />
           </button>
@@ -626,12 +863,12 @@ export default function MapViewNative({ className = '' }: MapViewNativeProps) {
           <button
             onClick={() => setIsGoalMode(!isGoalMode)}
             className={`bg-white dark:bg-gray-800 text-gray-700 dark:text-white w-8 h-8 rounded-lg border shadow-sm transition-colors flex items-center justify-center ${
-              isGoalMode 
-                ? 'bg-emerald-500 dark:bg-emerald-600 text-white border-emerald-600 dark:border-emerald-700' 
+              isGoalMode
+                ? 'bg-emerald-500 dark:bg-emerald-600 text-white border-emerald-600 dark:border-emerald-700'
                 : 'border-gray-300 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'
-            }`}
-            title={isGoalMode ? "Cancel goal setting" : "Set navigation goal"}
-            disabled={!nav2Connected || isNavigating}
+            } ${!canControl ? 'opacity-50 cursor-not-allowed' : ''}`}
+            title={!canControl ? "Control permission required" : isGoalMode ? "Cancel goal setting" : "Set navigation goal"}
+            disabled={!nav2Connected || isNavigating || !canControl}
           >
             <Navigation className="w-4 h-4" />
           </button>
@@ -669,6 +906,7 @@ export default function MapViewNative({ className = '' }: MapViewNativeProps) {
           <Route className="w-4 h-4" />
         </button>
       </div>
+      )}
 
       {/* Canvas container */}
       <div 
@@ -715,7 +953,7 @@ export default function MapViewNative({ className = '' }: MapViewNativeProps) {
       )}
 
       {/* Legend */}
-      {occupancyGrid && !isLoading && (
+      {!hideDefaultChrome && occupancyGrid && !isLoading && (
         <div className="absolute bottom-3 left-3 bg-white dark:bg-gray-800 bg-opacity-90 dark:bg-opacity-90 rounded-lg p-2 text-xs">
           <div className="flex items-center gap-2 mb-1">
             <MapPin className="w-3 h-3 text-violet-500" />
@@ -737,7 +975,7 @@ export default function MapViewNative({ className = '' }: MapViewNativeProps) {
       )}
       
       {/* Goal mode indicator */}
-      {isGoalMode && (
+      {!hideDefaultChrome && isGoalMode && (
         <div className="absolute top-3 left-3 bg-emerald-500 dark:bg-emerald-600 text-white rounded-lg px-3 py-2 text-sm shadow-lg">
           <div className="flex items-center gap-2">
             <Navigation className="w-4 h-4" />
@@ -747,4 +985,6 @@ export default function MapViewNative({ className = '' }: MapViewNativeProps) {
       )}
     </div>
   );
-}
+});
+
+export default MapViewNative;

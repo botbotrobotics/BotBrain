@@ -1,0 +1,15 @@
+export const robotModes = {
+  idle: '待机',
+  balanceStand: '平衡站立',
+  obstacleAvoidance: '避障',
+  emergency: '紧急模式',
+  pose: '姿态',
+  locomotion: '运动中',
+  lieDown: '趴下',
+  jointLock: '关节锁定',
+  damping: '阻尼',
+  recoveryStand: '恢复站立',
+  sit: '坐姿',
+  frontFlip: '前空翻',
+  frontJump: '前跳',
+} as const;

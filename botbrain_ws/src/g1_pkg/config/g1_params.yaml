@@ -1,4 +1,4 @@
-robot_write_node:
+robot_node:
   ros__parameters:
     robot:
       keep_move: false

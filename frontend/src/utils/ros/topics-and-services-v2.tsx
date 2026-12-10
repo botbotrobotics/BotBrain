@@ -18,8 +18,6 @@ export const legacyTopicsMessages = {
   camera: 'compressed_camera',
   sportModeState: 'lf/sportmodestate',
   robotStatus: 'robot_status',
-  thermal: 'viz/camcam/thermal/compressed_image',
-  rgb: 'viz/camcam/rgb/compressed_image',
   goalPose: 'goal_pose',
   cancelGoal: 'cancel_goal',
   diagnostics: 'diagnostic_stats',
@@ -33,7 +31,6 @@ export const legacyServicesMessages: Record<ServiceType, string> = {
   pose: 'pose',
   mode: 'mode',
   talk: 'talk',
-  delivery: 'delivery_control',
 };
 
 export const ServiceMsgType: Record<ServiceType, keyof typeof rosTypes> = {
@@ -44,7 +41,6 @@ export const ServiceMsgType: Record<ServiceType, keyof typeof rosTypes> = {
   mode: 'mode',
   pose: 'pose',
   talk: 'talk',
-  delivery: 'bool',
 };
 
 export const TopicMsgType: Record<
@@ -63,8 +59,6 @@ export const TopicMsgType: Record<
   velocityNipple: 'twist',
   sportModeState: 'sportModeState',
   robotStatus: 'robotStatus',
-  thermal: 'image',
-  rgb: 'image',
   goalPose: 'poseStamped',
   cancelGoal: 'bool',
   diagnostics: 'diagnosticStats',

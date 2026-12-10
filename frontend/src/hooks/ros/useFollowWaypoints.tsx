@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { useRobotConnection } from '@/contexts/RobotConnectionContext';
+import { CommandMeta, useRobotActiveCommand } from '@/contexts/ActiveCommandContext';
 import * as ROSLIB from 'roslib';
 
 // ============ Nav2 Message Types ============
@@ -65,7 +66,7 @@ export interface Waypoint {
 }
 
 export interface NavigationConfig {
-  /** Whether to abort mission if a single waypoint fails. Default: false */
+  /** Whether to abort route if a single waypoint fails. Default: false */
   stopOnFailure: boolean;
 }
 
@@ -91,10 +92,43 @@ export interface NavigationError {
   failedWaypointIndices: number[];
 }
 
+/** Per-call tuning for single-goal navigation (navigateToPoint). */
+export interface NavigateOptions {
+  /** Success radius around the goal (m). Clamped to at least the default 0.6. */
+  arrivalRadiusM?: number;
+  /** Hard cap on the wait (ms). Default 300s. */
+  timeoutMs?: number;
+  /** Fail early when the distance to the goal hasn't improved for this long
+   * (ms) — catches silently-rejected goals. 0 disables. Default 90s. */
+  noProgressTimeoutMs?: number;
+}
+
+// Result type for Promise-based navigation
+export interface NavigationResult {
+  success: boolean;
+  missedWaypoints: number[];
+  error?: NavigationError;
+  /** Distance (m) from the robot to the goal when the result resolved.
+   * Lets callers treat a near-miss as "close enough" (e.g. patrol). */
+  finalDistanceM?: number;
+}
+
+/** A route's entry in the active command. A route sent to a single place
+ * can show as going there. */
+export interface RouteCommandMeta extends CommandMeta {
+  kind?: 'route' | 'place';
+}
+
 export interface UseFollowWaypointsReturn {
   // Actions
-  startNavigation: (waypoints: Waypoint[], config?: Partial<NavigationConfig>) => boolean;
+  startNavigation: (waypoints: Waypoint[], config?: Partial<NavigationConfig>, meta?: RouteCommandMeta) => boolean;
   cancelNavigation: () => boolean;
+  /** Promise-based navigation - awaits until navigation completes, fails, or is cancelled */
+  navigateAsync: (
+    waypoints: Waypoint[],
+    config?: Partial<NavigationConfig>,
+    meta?: RouteCommandMeta
+  ) => Promise<NavigationResult>;
 
   // State
   status: NavigationStatus;
@@ -175,6 +209,20 @@ export default function useFollowWaypoints(): UseFollowWaypointsReturn {
   const isCancelledRef = useRef(false);
   const totalWaypointsRef = useRef<number>(0);
 
+  const activeCommand = useRobotActiveCommand();
+  const startCommand = activeCommand?.startCommand;
+  const clearCommand = activeCommand?.clearCommand;
+  const isCurrentCommand = activeCommand?.isCurrentCommand;
+  const commandTokenRef = useRef<number | null>(null);
+  // Counts the starts, so a goal a newer start replaced stops touching state
+  const runRef = useRef(0);
+
+  // Ref to store Promise callbacks for navigateAsync
+  const navigationPromiseRef = useRef<{
+    resolve: (result: NavigationResult) => void;
+    reject: (error: NavigationError) => void;
+  } | null>(null);
+
   // Initialize action when connection changes
   useEffect(() => {
     if (!connection.ros || !connection.online) {
@@ -205,15 +253,9 @@ export default function useFollowWaypoints(): UseFollowWaypointsReturn {
     }
 
     return () => {
-      // Cancel any active goal on cleanup
-      if (currentGoalIdRef.current && actionRef.current) {
-        try {
-          actionRef.current.cancelGoal(currentGoalIdRef.current);
-        } catch (e) {
-          // Ignore
-        }
-        currentGoalIdRef.current = null;
-      }
+      // Leave a running goal alone: the robot keeps driving the route and any
+      // screen can still cancel it through the active command
+      currentGoalIdRef.current = null;
     };
   }, [connection.ros, connection.online]);
 
@@ -236,10 +278,27 @@ export default function useFollowWaypoints(): UseFollowWaypointsReturn {
     };
   }, [status]);
 
+  // Settles the promise of navigateAsync as cancelled. A route dropped before
+  // it was sent never gets a result from the robot to do it.
+  const resolveCancelled = useCallback(() => {
+    if (!navigationPromiseRef.current) return;
+    navigationPromiseRef.current.resolve({
+      success: false,
+      missedWaypoints: [],
+      error: {
+        code: FollowWaypointsErrorCode.TASK_EXECUTOR_FAILED,
+        message: 'Navigation cancelled',
+        failedWaypointIndices: [],
+      },
+    });
+    navigationPromiseRef.current = null;
+  }, []);
+
   // Start navigation through waypoints
   const startNavigation = useCallback((
     waypoints: Waypoint[],
-    config: Partial<NavigationConfig> = {}
+    config: Partial<NavigationConfig> = {},
+    meta?: RouteCommandMeta
   ): boolean => {
     if (!isConnected || !actionRef.current) {
       console.error('[FollowWaypoints] Cannot start: not connected or action client not available');
@@ -261,14 +320,21 @@ export default function useFollowWaypoints(): UseFollowWaypointsReturn {
       return false;
     }
 
-    // Cancel any existing goal
-    if (currentGoalIdRef.current && actionRef.current) {
+    // A goal still running is replaced. With the active command the robot
+    // drops it before the new one is sent; inside a multi-robot bridge it is
+    // cancelled here as before.
+    if (!startCommand && currentGoalIdRef.current && actionRef.current) {
       try {
         actionRef.current.cancelGoal(currentGoalIdRef.current);
       } catch (e) {
         // Ignore
       }
     }
+    // Its callbacks go quiet from here on: its cancel or result is not this
+    // goal's
+    const run = ++runRef.current;
+    const isReplaced = () => runRef.current !== run;
+    currentGoalIdRef.current = null;
 
     // Reset state
     isCancelledRef.current = false;
@@ -306,10 +372,33 @@ export default function useFollowWaypoints(): UseFollowWaypointsReturn {
       poses: poses,
     };
 
+    // This goal's entry in the active command, set once the goal is sent
+    const goalCommand: { token: number | null } = { token: null };
+
+    // Ends this goal's command, also when the screen that sent it has closed
+    const endGoalCommand = () => {
+      if (goalCommand.token === null) return;
+      clearCommand?.(goalCommand.token);
+      if (commandTokenRef.current === goalCommand.token) commandTokenRef.current = null;
+      goalCommand.token = null;
+    };
+
     // Result callback - called when action completes successfully
     const resultCallback = (result: FollowWaypointsResult) => {
-      if (isCancelledRef.current) {
+      // Its command ended before the result: cancelled from anywhere, or a
+      // newer command took over. A cancel on the way to the last waypoint
+      // ends the route as succeeded with that waypoint missed, so that is no
+      // completion either.
+      const commandEnded =
+        goalCommand.token !== null && !!isCurrentCommand && !isCurrentCommand(goalCommand.token);
+      endGoalCommand();
+      if (isReplaced()) return;
+      if (isCancelledRef.current || commandEnded) {
         console.log('[FollowWaypoints] Goal was cancelled, ignoring result');
+        isCancelledRef.current = true;
+        setStatus(prev => (prev === 'navigating' ? 'cancelled' : prev));
+        resolveCancelled();
+        currentGoalIdRef.current = null;
         return;
       }
 
@@ -367,15 +456,27 @@ export default function useFollowWaypoints(): UseFollowWaypointsReturn {
         missedWaypoints: missedIndices,
       }));
 
+      let navigationError: NavigationError | undefined;
       if (missedIndices.length > 0) {
         const errorMessage = result.error_msg
           ? `${result.error_msg} (${missedIndices.length} missed waypoint(s))`
           : `Completed with ${missedIndices.length} missed waypoint(s)`;
-        setError({
+        navigationError = {
           code: result.error_code || FollowWaypointsErrorCode.TASK_EXECUTOR_FAILED,
           message: errorMessage,
           failedWaypointIndices: missedIndices,
+        };
+        setError(navigationError);
+      }
+
+      // Resolve the promise if it exists
+      if (navigationPromiseRef.current) {
+        navigationPromiseRef.current.resolve({
+          success: missedIndices.length === 0,
+          missedWaypoints: missedIndices,
+          error: navigationError,
         });
+        navigationPromiseRef.current = null;
       }
 
       // Mark as completed regardless of missed waypoints
@@ -385,7 +486,7 @@ export default function useFollowWaypoints(): UseFollowWaypointsReturn {
 
     // Feedback callback - called during action execution
     const feedbackCallback = (feedback: FollowWaypointsFeedback) => {
-      if (isCancelledRef.current) return;
+      if (isReplaced() || isCancelledRef.current) return;
 
       console.log(`[FollowWaypoints] Feedback: current_waypoint = ${feedback.current_waypoint}`);
 
@@ -397,48 +498,136 @@ export default function useFollowWaypoints(): UseFollowWaypointsReturn {
 
     // Failed callback - called when action fails or is cancelled
     const failedCallback = (errorMsg: string) => {
+      endGoalCommand();
+      if (isReplaced()) return;
+      const failedError: NavigationError = {
+        code: FollowWaypointsErrorCode.TASK_EXECUTOR_FAILED,
+        message: errorMsg || 'Navigation failed',
+        failedWaypointIndices: [],
+      };
+
       if (isCancelledRef.current) {
         console.log('[FollowWaypoints] Goal was cancelled');
         setStatus('cancelled');
+
+        // Resolve promise with cancelled status (not reject, since cancellation is expected)
+        if (navigationPromiseRef.current) {
+          navigationPromiseRef.current.resolve({
+            success: false,
+            missedWaypoints: [],
+            error: { ...failedError, message: 'Navigation cancelled' },
+          });
+          navigationPromiseRef.current = null;
+        }
       } else {
         console.error('[FollowWaypoints] Action failed:', errorMsg);
         setStatus('failed');
-        setError({
-          code: FollowWaypointsErrorCode.TASK_EXECUTOR_FAILED,
-          message: errorMsg || 'Navigation failed',
-          failedWaypointIndices: [],
-        });
+        setError(failedError);
+
+        // Reject the promise on failure
+        if (navigationPromiseRef.current) {
+          navigationPromiseRef.current.reject(failedError);
+          navigationPromiseRef.current = null;
+        }
       }
       currentGoalIdRef.current = null;
     };
 
     // Send the goal using roslib 2.x API
-    console.log('[FollowWaypoints] Sending goal to', FOLLOW_WAYPOINTS_ACTION);
-    const goalId = actionRef.current.sendGoal(
-      goalMessage,
-      resultCallback,
-      feedbackCallback,
-      failedCallback
-    );
+    const send = (): boolean => {
+      console.log('[FollowWaypoints] Sending goal to', FOLLOW_WAYPOINTS_ACTION);
+      const goalId = actionRef.current?.sendGoal(
+        goalMessage,
+        resultCallback,
+        feedbackCallback,
+        failedCallback
+      );
 
-    if (goalId) {
+      if (!goalId) {
+        console.error('[FollowWaypoints] Failed to send goal');
+        const sendError: NavigationError = {
+          code: FollowWaypointsErrorCode.UNKNOWN,
+          message: 'Failed to send goal to action server',
+          failedWaypointIndices: [],
+        };
+        setStatus('failed');
+        setError(sendError);
+        // A send held for the previous command's cancel fails after
+        // navigateAsync returned, so its promise learns here
+        if (navigationPromiseRef.current && !isReplaced()) {
+          navigationPromiseRef.current.reject(sendError);
+          navigationPromiseRef.current = null;
+        }
+        return false;
+      }
+
       currentGoalIdRef.current = goalId;
       console.log('[FollowWaypoints] Goal sent with ID:', goalId);
-    } else {
-      console.error('[FollowWaypoints] Failed to send goal');
-      setStatus('failed');
-      setError({
-        code: FollowWaypointsErrorCode.UNKNOWN,
-        message: 'Failed to send goal to action server',
-        failedWaypointIndices: [],
-      });
-      return false;
-    }
+      return true;
+    };
 
+    if (!startCommand) return send();
+
+    // Sent once the robot has dropped whatever it was running
+    const token = startCommand(meta?.kind ?? 'route', meta, send);
+    if (token === null) return false;
+    goalCommand.token = token;
+    commandTokenRef.current = token;
     return true;
-  }, [isConnected]);
+  }, [isConnected, startCommand, clearCommand, isCurrentCommand, resolveCancelled]);
 
-  // Cancel navigation
+  // Promise-based navigation - awaits until navigation completes
+  const navigateAsync = useCallback((
+    waypoints: Waypoint[],
+    config: Partial<NavigationConfig> = {},
+    meta?: RouteCommandMeta
+  ): Promise<NavigationResult> => {
+    return new Promise((resolve, reject) => {
+      // Pre-check connection state to provide accurate error messages
+      // (avoids stale closure issue with error state)
+      if (!isConnected || !actionRef.current) {
+        console.error('[FollowWaypoints] navigateAsync: Not connected or action client not available');
+        reject({
+          code: FollowWaypointsErrorCode.UNKNOWN,
+          message: 'Not connected to robot or action server not available',
+          failedWaypointIndices: [],
+        });
+        return;
+      }
+
+      if (!waypoints || waypoints.length === 0) {
+        console.error('[FollowWaypoints] navigateAsync: No waypoints provided');
+        reject({
+          code: FollowWaypointsErrorCode.NO_VALID_WAYPOINTS,
+          message: 'No waypoints provided',
+          failedWaypointIndices: [],
+        });
+        return;
+      }
+
+      // Store the promise callbacks
+      navigationPromiseRef.current = { resolve, reject };
+
+      // Start navigation
+      const started = startNavigation(waypoints, config, meta);
+
+      if (!started) {
+        // Navigation failed to start - reject immediately
+        navigationPromiseRef.current = null;
+        reject({
+          code: FollowWaypointsErrorCode.UNKNOWN,
+          message: 'Failed to start navigation',
+          failedWaypointIndices: [],
+        });
+      }
+      // If started successfully, the promise will be resolved/rejected
+      // by the resultCallback or failedCallback
+    });
+  }, [startNavigation, isConnected]);
+
+  // Cancel navigation, through the robot's Nav2 cancel service only:
+  // cancelling FollowWaypoints straight through its action can lock the
+  // waypoint follower
   const cancelNavigation = useCallback((): boolean => {
     console.log('[FollowWaypoints] Cancel requested');
 
@@ -450,24 +639,68 @@ export default function useFollowWaypoints(): UseFollowWaypointsReturn {
       timerRef.current = null;
     }
 
-    // Cancel the goal using roslib 2.x API
-    if (currentGoalIdRef.current && actionRef.current) {
-      try {
-        actionRef.current.cancelGoal(currentGoalIdRef.current);
-        console.log('[FollowWaypoints] Cancel sent to action server');
-      } catch (e) {
-        console.error('[FollowWaypoints] Error cancelling goal:', e);
-      }
-      currentGoalIdRef.current = null;
+    const goalId = currentGoalIdRef.current;
+    currentGoalIdRef.current = null;
+    setStatus('cancelled');
+    resolveCancelled();
+
+    if (activeCommand) {
+      // Stops whatever the robot runs, wherever it was sent from, and a route
+      // still waiting to be sent
+      commandTokenRef.current = null;
+      return activeCommand.cancel();
     }
 
-    setStatus('cancelled');
+    if (!connection.ros) {
+      console.warn('[FollowWaypoints] Cannot call cancel service: no ROS connection');
+      return false;
+    }
+
+    try {
+      const cancelService = new ROSLIB.Service({
+        ros: connection.ros,
+        name: '/cancel_nav2_goal',
+        serviceType: 'std_srvs/Trigger'
+      });
+      cancelService.callService({}, (result) => {
+        console.log('[FollowWaypoints] Nav2 cancel service response:', result);
+      }, (error) => {
+        // A robot without that service: cancel the goal itself
+        if (/does not exist/i.test(String(error)) && goalId && actionRef.current) {
+          console.warn('[FollowWaypoints] No Nav2 cancel service on this robot, cancelling the goal directly');
+          try {
+            actionRef.current.cancelGoal(goalId);
+          } catch (e) {
+            console.error('[FollowWaypoints] Error cancelling goal:', e);
+          }
+          return;
+        }
+        console.error('[FollowWaypoints] Nav2 cancel service error:', error);
+      });
+    } catch (e) {
+      console.error('[FollowWaypoints] Failed to call cancel service:', e);
+      return false;
+    }
+
     console.log('[FollowWaypoints] Navigation cancelled');
 
     return true;
-  }, []);
+  }, [connection.ros, activeCommand, resolveCancelled]);
 
-  // Cleanup on unmount
+  // Our route ended elsewhere: cancelled from another screen, replaced by a
+  // newer command, finished per the robot without a result reaching us, or
+  // dropped before it was sent
+  useEffect(() => {
+    const token = commandTokenRef.current;
+    if (token === null || !activeCommand || activeCommand.isCurrentCommand(token)) return;
+    commandTokenRef.current = null;
+    isCancelledRef.current = true;
+    setStatus(prev => (prev === 'navigating' ? 'cancelled' : prev));
+    if (!currentGoalIdRef.current) resolveCancelled();
+  }, [activeCommand, resolveCancelled]);
+
+  // Cleanup on unmount. A running goal is left to the robot: the route goes on
+  // and the command bar offers to cancel it while this screen is closed.
   useEffect(() => {
     return () => {
       isCancelledRef.current = true;
@@ -476,12 +709,18 @@ export default function useFollowWaypoints(): UseFollowWaypointsReturn {
         clearInterval(timerRef.current);
       }
 
-      if (currentGoalIdRef.current && actionRef.current) {
-        try {
-          actionRef.current.cancelGoal(currentGoalIdRef.current);
-        } catch (e) {
-          // Ignore
-        }
+      // Resolve any pending promise on unmount
+      if (navigationPromiseRef.current) {
+        navigationPromiseRef.current.resolve({
+          success: false,
+          missedWaypoints: [],
+          error: {
+            code: FollowWaypointsErrorCode.UNKNOWN,
+            message: 'Component unmounted during navigation',
+            failedWaypointIndices: [],
+          },
+        });
+        navigationPromiseRef.current = null;
       }
     };
   }, []);
@@ -489,6 +728,7 @@ export default function useFollowWaypoints(): UseFollowWaypointsReturn {
   return {
     startNavigation,
     cancelNavigation,
+    navigateAsync,
     status,
     progress,
     error,

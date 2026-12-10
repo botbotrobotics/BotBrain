@@ -45,7 +45,7 @@ export function useWifiNetworks() {
         const service = new ROSLIB.Service({
           ros: connection.ros,
           name: '/available_networks',
-          serviceType: 'bot_jetson_stats_interfaces/srv/GetAvailableNetworks'
+          serviceType: 'bot_custom_interfaces/srv/GetAvailableNetworks'
         });
 
         if (!service) {

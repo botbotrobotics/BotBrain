@@ -1,4 +1,5 @@
 import { createClient } from '@/utils/supabase/client';
+import { LOCAL_USER_ID } from '@/utils/local-user';
 import { Widget } from '@/contexts/DashboardContext';
 
 export interface DashboardLayout {
@@ -31,16 +32,10 @@ class SupabaseDashboardService {
   private supabase = createClient();
 
   async getUserLayouts(): Promise<DashboardLayout[]> {
-    const { data: { user } } = await this.supabase.auth.getUser();
-    
-    if (!user) {
-      throw new Error('User not authenticated');
-    }
-
     const { data, error } = await this.supabase
       .from('dashboard_layouts')
       .select('*')
-      .eq('user_id', user.id)
+      .eq('user_id', LOCAL_USER_ID)
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -67,16 +62,10 @@ class SupabaseDashboardService {
   }
 
   async createLayout(input: CreateLayoutInput): Promise<DashboardLayout> {
-    const { data: { user } } = await this.supabase.auth.getUser();
-    
-    if (!user) {
-      throw new Error('User not authenticated');
-    }
-
     const { data, error } = await this.supabase
       .from('dashboard_layouts')
       .insert({
-        user_id: user.id,
+        user_id: LOCAL_USER_ID,
         name: input.name,
         description: input.description,
         layout_data: input.layout_data,
@@ -140,12 +129,6 @@ class SupabaseDashboardService {
   }
 
   async toggleFavorite(layoutId: string): Promise<void> {
-    const { data: { user } } = await this.supabase.auth.getUser();
-
-    if (!user) {
-      throw new Error('User not authenticated');
-    }
-
     // Get current state
     const { data: currentLayout } = await this.supabase
       .from('dashboard_layouts')
@@ -167,18 +150,12 @@ class SupabaseDashboardService {
   }
 
   async getFavoriteLayout(): Promise<DashboardLayout | null> {
-    const { data: { user } } = await this.supabase.auth.getUser();
-
-    if (!user) {
-      return null;
-    }
-
     const { data, error } = await this.supabase
       .from('dashboard_layouts')
       .select('*')
-      .eq('user_id', user.id)
+      .eq('user_id', LOCAL_USER_ID)
       .eq('is_favorite', true)
-      .single();
+      .maybeSingle();
 
     if (error && error.code !== 'PGRST116') { // PGRST116 = no rows returned
       console.error('Error fetching favorite layout:', error);

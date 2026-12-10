@@ -49,6 +49,7 @@ install(DIRECTORY
   launch 
   config 
   DESTINATION share/${PROJECT_NAME}
+  PATTERN "__pycache__" EXCLUDE
 )
 
 ament_package()

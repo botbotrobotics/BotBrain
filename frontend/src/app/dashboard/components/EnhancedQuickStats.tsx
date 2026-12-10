@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react';
 import {
   Bot, Zap, Star, TrendingUp, Clock, BarChart3,
-  Activity, Brain, Target, Database as DatabaseIcon, Music, Calendar,
+  Activity, Brain, Target, Calendar,
   Cpu, Gauge
 } from 'lucide-react';
 import { useRobotConnection } from '@/contexts/RobotConnectionContext';
 import { useSupabase } from '@/contexts/SupabaseProvider';
+import { useLanguage } from '@/contexts/LanguageContext';
 import type { Database } from '@/types/database.types';
 
 type Robot = Database['public']['Tables']['robots']['Row'];
@@ -111,7 +112,8 @@ function StatCard({
 
 export default function EnhancedQuickStats() {
   const { connection } = useRobotConnection();
-  const { supabase, user } = useSupabase();
+  const { supabase, user, loading: authLoading } = useSupabase();
+  const { t } = useLanguage();
   const [loading, setLoading] = useState(true);
 
   // Basic stats
@@ -123,15 +125,14 @@ export default function EnhancedQuickStats() {
   const [monthlyActions, setMonthlyActions] = useState<number>(0);
 
   // Enhanced stats
-  const [memberDuration, setMemberDuration] = useState<string>('New');
+  // Kept as a number and unit, so the text follows the selected language
+  const [memberSpan, setMemberSpan] = useState<{ count: number; unit: 'year' | 'month' | 'day' } | null>(null);
   const [peakHour, setPeakHour] = useState<string>('--');
-  const [mostUsedRobot, setMostUsedRobot] = useState<string>('None');
+  const [mostUsedRobot, setMostUsedRobot] = useState<string>('');
   const [activeDays, setActiveDays] = useState<number>(0);
-  const [missionsTotal, setMissionsTotal] = useState<number>(0);
+  const [waypointsTotal, setWaypointsTotal] = useState<number>(0);
   const [detectionsCount, setDetectionsCount] = useState<number>(0);
   const [avgConfidence, setAvgConfidence] = useState<number>(0);
-  const [soundsCount, setSoundsCount] = useState<number>(0);
-  const [storageUsed, setStorageUsed] = useState<string>('0 MB');
 
   useEffect(() => {
     const fetchAllStats = async () => {
@@ -145,7 +146,7 @@ export default function EnhancedQuickStats() {
           .from('user_profiles')
           .select('*')
           .eq('user_id', user.id)
-          .single();
+          .single() as { data: UserProfile | null };
 
         if (profile) {
           setUserProfile(profile);
@@ -159,13 +160,13 @@ export default function EnhancedQuickStats() {
           const diffYears = Math.floor(diffDays / 365);
 
           if (diffYears > 0) {
-            setMemberDuration(`${diffYears}+ year${diffYears > 1 ? 's' : ''}`);
+            setMemberSpan({ count: diffYears, unit: 'year' });
           } else if (diffMonths > 0) {
-            setMemberDuration(`${diffMonths} month${diffMonths > 1 ? 's' : ''}`);
+            setMemberSpan({ count: diffMonths, unit: 'month' });
           } else if (diffDays > 0) {
-            setMemberDuration(`${diffDays} day${diffDays > 1 ? 's' : ''}`);
+            setMemberSpan({ count: diffDays, unit: 'day' });
           } else {
-            setMemberDuration('New member');
+            setMemberSpan(null);
           }
         }
 
@@ -173,7 +174,7 @@ export default function EnhancedQuickStats() {
         const { data: robotsData } = await supabase
           .from('robots')
           .select('*')
-          .eq('user_id', user.id);
+          .eq('user_id', user.id) as { data: Robot[] | null };
 
         if (robotsData) {
           setRobots(robotsData);
@@ -228,7 +229,7 @@ export default function EnhancedQuickStats() {
         const { data: activityDays } = await supabase
           .from('audit_logs')
           .select('created_at')
-          .eq('user_id', user.id);
+          .eq('user_id', user.id) as { data: { created_at: string }[] | null };
 
         if (activityDays) {
           const uniqueDays = new Set(
@@ -242,7 +243,7 @@ export default function EnhancedQuickStats() {
           .from('audit_logs')
           .select('created_at')
           .eq('user_id', user.id)
-          .gte('created_at', oneMonthAgo.toISOString());
+          .gte('created_at', oneMonthAgo.toISOString()) as { data: { created_at: string }[] | null };
 
         if (hourlyActivity && hourlyActivity.length > 0) {
           const hourCounts: { [key: number]: number } = {};
@@ -281,41 +282,24 @@ export default function EnhancedQuickStats() {
           }
         }
 
-        // Get mission count
-        const { count: missionCount } = await supabase
+        // Get waypoint route count
+        const { count: waypointRouteCount } = await supabase
           .from('missions')
           .select('*', { count: 'exact', head: true })
           .eq('user_id', user.id);
 
-        setMissionsTotal(missionCount || 0);
+        setWaypointsTotal(waypointRouteCount || 0);
 
         // Get YOLO detection stats
         const { data: yoloData } = await supabase
           .from('yolo_data')
           .select('confidence_score')
-          .eq('user_id', user.id);
+          .eq('user_id', user.id) as { data: { confidence_score: number }[] | null };
 
         if (yoloData && yoloData.length > 0) {
           setDetectionsCount(yoloData.length);
           const avgConf = yoloData.reduce((sum, d) => sum + (d.confidence_score || 0), 0) / yoloData.length;
           setAvgConfidence(avgConf);
-        }
-
-        // Get sound library stats
-        const { data: soundData } = await supabase
-          .from('sound_clips')
-          .select('file_size')
-          .eq('user_id', user.id);
-
-        if (soundData) {
-          setSoundsCount(soundData.length);
-          const totalBytes = soundData.reduce((sum, s) => sum + (s.file_size || 0), 0);
-
-          if (totalBytes < 1024 * 1024) {
-            setStorageUsed(`${(totalBytes / 1024).toFixed(1)} KB`);
-          } else {
-            setStorageUsed(`${(totalBytes / (1024 * 1024)).toFixed(1)} MB`);
-          }
         }
       } catch (error) {
         console.error('Error fetching enhanced stats:', error);
@@ -324,8 +308,13 @@ export default function EnhancedQuickStats() {
       }
     };
 
+    if (authLoading) return; // auth still resolving -> keep skeleton
+    if (!user || !supabase) {
+      setLoading(false); // auth settled without session -> render empty state
+      return;
+    }
     fetchAllStats();
-  }, [user, supabase]);
+  }, [user, supabase, authLoading]);
 
   const onlineRobots = connection.online ? 1 : 0;
 
@@ -335,11 +324,11 @@ export default function EnhancedQuickStats() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           icon={<Bot className="h-5 w-5 text-white" />}
-          label="Fleet Size"
+          label={t('dashboardPage', 'statFleetSize')}
           value={robots.length}
-          subValue={`${onlineRobots} online now`}
+          subValue={t('dashboardPage', 'statOnlineNow').replace('{count}', String(onlineRobots))}
           trend={robots.length > 0 ? 'up' : 'neutral'}
-          trendValue={onlineRobots > 0 ? 'Active' : 'Offline'}
+          trendValue={onlineRobots > 0 ? t('dashboardPage', 'active') : t('chatHeader', 'offline')}
           gradient="from-violet-500 to-purple-600"
           variant="gradient"
           loading={loading}
@@ -347,11 +336,11 @@ export default function EnhancedQuickStats() {
 
         <StatCard
           icon={<Activity className="h-5 w-5 text-white" />}
-          label="Total Actions"
+          label={t('dashboardPage', 'statTotalActions')}
           value={totalActions > 9999 ? `${(totalActions / 1000).toFixed(1)}k` : totalActions}
-          subValue={`${activeDays} active days`}
+          subValue={t('dashboardPage', 'statActiveDays').replace('{count}', String(activeDays))}
           trend={monthlyActions > 500 ? 'up' : 'down'}
-          trendValue={`${monthlyActions} this month`}
+          trendValue={t('dashboardPage', 'statThisMonth').replace('{count}', String(monthlyActions))}
           gradient="from-blue-500 to-cyan-600"
           variant="glass"
           loading={loading}
@@ -359,8 +348,10 @@ export default function EnhancedQuickStats() {
 
         <StatCard
           icon={<Calendar className="h-5 w-5 text-white" />}
-          label="User Since"
-          value={memberDuration}
+          label={t('dashboardPage', 'statUserSince')}
+          value={memberSpan
+            ? `${memberSpan.count}${memberSpan.unit === 'year' ? '+' : ''} ${t('dashboardPage', memberSpan.count > 1 ? `${memberSpan.unit}s` as 'years' | 'months' | 'days' : memberSpan.unit)}`
+            : t('dashboardPage', 'statNewMember')}
           subValue={userProfile ? new Date(userProfile.created_at).toLocaleDateString() : '--'}
           gradient="from-emerald-500 to-teal-600"
           variant="default"
@@ -369,24 +360,24 @@ export default function EnhancedQuickStats() {
 
         <StatCard
           icon={<Star className="h-5 w-5 text-white" />}
-          label="Favorite Robot"
-          value={mostUsedRobot}
-          subValue={robots.filter(r => r.is_favorite).length > 0 ? 'Most used' : 'No favorite set'}
+          label={t('fleet', 'favoriteRobot')}
+          value={mostUsedRobot || t('dashboardPage', 'statNone')}
+          subValue={robots.filter(r => r.is_favorite).length > 0 ? t('dashboardPage', 'statMostUsed') : t('dashboardPage', 'statNoFavorite')}
           gradient="from-yellow-500 to-orange-600"
           variant="neon"
           loading={loading}
         />
       </div>
 
-      {/* Activity Stats - 3 columns */}
-      <div className="grid grid-cols-3 gap-4">
+      {/* Activity + metrics — 5 tiles, 5 columns, no gaps */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
         <StatCard
           icon={<Clock className="h-4 w-4 text-white" />}
-          label="Today"
+          label={t('dashboardPage', 'today')}
           value={todayActions}
-          subValue="actions"
+          subValue={t('dashboardPage', 'actions')}
           trend={todayActions > 50 ? 'up' : todayActions > 10 ? 'neutral' : 'down'}
-          trendValue={todayActions > 50 ? 'Very active' : todayActions > 10 ? 'Active' : 'Quiet'}
+          trendValue={todayActions > 50 ? t('dashboardPage', 'statVeryActive') : todayActions > 10 ? t('dashboardPage', 'active') : t('dashboardPage', 'statQuiet')}
           gradient="from-indigo-500 to-blue-600"
           variant="glass"
           size="small"
@@ -395,11 +386,11 @@ export default function EnhancedQuickStats() {
 
         <StatCard
           icon={<TrendingUp className="h-4 w-4 text-white" />}
-          label="This Week"
+          label={t('dashboardPage', 'statThisWeek')}
           value={weeklyActions}
-          subValue="actions"
+          subValue={t('dashboardPage', 'actions')}
           trend={weeklyActions > 200 ? 'up' : 'neutral'}
-          trendValue={`Avg ${Math.round(weeklyActions / 7)}/day`}
+          trendValue={t('dashboardPage', 'statAvgPerDay').replace('{count}', String(Math.round(weeklyActions / 7)))}
           gradient="from-pink-500 to-rose-600"
           variant="glass"
           size="small"
@@ -408,23 +399,19 @@ export default function EnhancedQuickStats() {
 
         <StatCard
           icon={<Gauge className="h-4 w-4 text-white" />}
-          label="Peak Hour"
+          label={t('dashboardPage', 'statPeakHour')}
           value={peakHour}
-          subValue="most active"
+          subValue={t('dashboardPage', 'statMostActive')}
           gradient="from-purple-500 to-violet-600"
           variant="glass"
           size="small"
           loading={loading}
         />
-      </div>
-
-      {/* Advanced Metrics - 4 columns */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           icon={<Target className="h-4 w-4 text-white" />}
-          label="Missions"
-          value={missionsTotal}
-          subValue="created"
+          label={t('nav', 'waypoints')}
+          value={waypointsTotal}
+          subValue={t('dashboardPage', 'statCreated')}
           gradient="from-red-500 to-pink-600"
           variant="default"
           size="small"
@@ -433,36 +420,15 @@ export default function EnhancedQuickStats() {
 
         <StatCard
           icon={<Brain className="h-4 w-4 text-white" />}
-          label="AI Detections"
+          label={t('dashboardPage', 'statAiDetections')}
           value={detectionsCount}
-          subValue={avgConfidence > 0 ? `${(avgConfidence * 100).toFixed(0)}% conf` : 'YOLO active'}
+          subValue={avgConfidence > 0 ? t('dashboardPage', 'statConfidence').replace('{count}', (avgConfidence * 100).toFixed(0)) : t('dashboardPage', 'statYoloActive')}
           gradient="from-green-500 to-emerald-600"
           variant="default"
           size="small"
           loading={loading}
         />
 
-        <StatCard
-          icon={<Music className="h-4 w-4 text-white" />}
-          label="Sound Library"
-          value={soundsCount}
-          subValue="audio clips"
-          gradient="from-orange-500 to-red-600"
-          variant="default"
-          size="small"
-          loading={loading}
-        />
-
-        <StatCard
-          icon={<DatabaseIcon className="h-4 w-4 text-white" />}
-          label="Storage"
-          value={storageUsed}
-          subValue="used"
-          gradient="from-gray-600 to-gray-800"
-          variant="default"
-          size="small"
-          loading={loading}
-        />
       </div>
     </div>
   );

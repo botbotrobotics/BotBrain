@@ -1,0 +1,23 @@
+# Service to analyze an RTAB-Map .db: graph size, link/loop-closure counts and a
+# quality heuristic. Reads the SQLite database directly (read-only) — no cloud I/O.
+#
+# The full analysis is returned as a JSON document in 'data' so new metrics can be
+# added without changing this interface. Shape of 'data':
+#   {
+#     "map": str, "size_mb": float, "version": str,
+#     "nodes": int, "map_sessions": int,
+#     "links": {<link_type_name>: count, ...},
+#     "total_links": int, "loop_closures": int, "global_loop_closures": int,
+#     "lc_ratio": float, "path_length_m": float,
+#     "extent_m": {"x": float, "y": float, "z": float},
+#     "quality": {"score": int, "max": int, "reasons": [str, ...]},
+#     "report": str
+#   }
+# Link type names follow rtabmap's Link::Type:
+#   Neighbor, GlobalLoopClosure, LocalSpaceClosure, LocalTimeClosure, UserClosure,
+#   VirtualClosure, NeighborMerged, PosePrior, Landmark, Gravity
+string database_path   # Filename of the .db to analyze (not full path)
+---
+bool success           # True if the database was analyzed successfully
+string message         # One-line summary (or the error message on failure)
+string data            # Full analysis as a JSON document (empty on failure)

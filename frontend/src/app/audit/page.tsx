@@ -16,7 +16,6 @@ import {
   Trash2,
   AlertTriangle,
   Navigation,
-  Volume2,
   Camera,
   Shield,
   FileDown,
@@ -30,6 +29,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { auditLogger } from '@/utils/audit-logger';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 // Force dynamic rendering
 export const dynamic = 'force-dynamic';
@@ -42,7 +42,7 @@ interface AuditLog {
   event_details: any;
   robot_id: string | null;
   robot_name: string | null;
-  ip_address: string | null;
+  ip_address: unknown;
   user_agent: string | null;
   created_at: string;
 }
@@ -66,7 +66,6 @@ const eventTypeColors: Record<string, string> = {
   data: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400',
   mission: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/20 dark:text-indigo-400',
   navigation: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/20 dark:text-cyan-400',
-  audio: 'bg-pink-100 text-pink-800 dark:bg-pink-900/20 dark:text-pink-400',
   camera: 'bg-teal-100 text-teal-800 dark:bg-teal-900/20 dark:text-teal-400',
   safety: 'bg-red-100 text-red-800 dark:bg-red-900/20 dark:text-red-400',
   export: 'bg-orange-100 text-orange-800 dark:bg-orange-900/20 dark:text-orange-400',
@@ -80,7 +79,6 @@ const eventTypeIcons: Record<string, React.ComponentType<any>> = {
   data: DatabaseIcon,
   mission: Map,
   navigation: Navigation,
-  audio: Volume2,
   camera: Camera,
   safety: Shield,
   export: FileDown,
@@ -98,6 +96,7 @@ const criticalActions = [
 
 export default function AuditPage() {
   const { user, supabase } = useSupabase();
+  const { t } = useLanguage();
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [filteredLogs, setFilteredLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(true);
@@ -120,8 +119,8 @@ export default function AuditPage() {
   const [viewMode, setViewMode] = useState<'timeline' | 'analytics'>('analytics');
 
   useEffect(() => {
-    document.title = 'Advanced Audit - BotBot';
-  }, []);
+    document.title = t('pageTitles', 'audit');
+  }, [t]);
 
   // Fetch audit logs with date filtering
   const fetchLogs = async () => {
@@ -311,7 +310,7 @@ export default function AuditPage() {
       <div className="w-full h-full flex items-center justify-center">
         <div className="text-center">
           <div className="w-12 h-12 border-4 border-purple-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-gray-600 dark:text-gray-400">Loading audit data...</p>
+          <p className="text-gray-600 dark:text-gray-400">{t('auditPage', 'loadingAuditData')}</p>
         </div>
       </div>
     );
@@ -324,10 +323,10 @@ export default function AuditPage() {
           {/* Header */}
           <div className="mb-6">
             <h1 className="text-3xl font-bold text-gray-800 dark:text-white mb-2">
-              Advanced Audit System
+              {t('auditPage', 'pageTitle')}
             </h1>
             <p className="text-gray-600 dark:text-gray-400">
-              Comprehensive tracking and analytics for all operator activities
+              {t('auditPage', 'pageSubtitle')}
             </p>
           </div>
 
@@ -336,12 +335,12 @@ export default function AuditPage() {
             <div className="bg-white dark:bg-botbot-darker rounded-lg shadow-md p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">Total Events</p>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">{t('auditPage', 'totalEvents')}</p>
                   <p className="text-2xl font-bold text-gray-900 dark:text-white">
                     {stats.totalEvents.toLocaleString()}
                   </p>
                   <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-                    Last {selectedDateRange === 'all' ? 'all time' : `${selectedDateRange} days`}
+                    {selectedDateRange === 'all' ? t('auditPage', 'allTime') : t('auditPage', 'lastDays').replace('{days}', selectedDateRange)}
                   </p>
                 </div>
                 <BarChart3 className="w-8 h-8 text-purple-500" />
@@ -351,12 +350,12 @@ export default function AuditPage() {
             <div className="bg-white dark:bg-botbot-darker rounded-lg shadow-md p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">Events Today</p>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">{t('auditPage', 'eventsToday')}</p>
                   <p className="text-2xl font-bold text-gray-900 dark:text-white">
                     {stats.eventsToday.toLocaleString()}
                   </p>
                   <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-                    Since midnight
+                    {t('auditPage', 'sinceMidnight')}
                   </p>
                 </div>
                 <TrendingUp className="w-8 h-8 text-green-500" />
@@ -366,12 +365,12 @@ export default function AuditPage() {
             <div className="bg-white dark:bg-botbot-darker rounded-lg shadow-md p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">Active Robots</p>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">{t('auditPage', 'activeRobots')}</p>
                   <p className="text-2xl font-bold text-gray-900 dark:text-white">
                     {stats.uniqueRobots}
                   </p>
                   <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-                    {stats.mostActiveRobot ? `Most active: ${stats.mostActiveRobot}` : 'No robots active'}
+                    {stats.mostActiveRobot ? t('auditPage', 'mostActive').replace('{name}', stats.mostActiveRobot) : t('auditPage', 'noRobotsActive')}
                   </p>
                 </div>
                 <Bot className="w-8 h-8 text-blue-500" />
@@ -381,12 +380,12 @@ export default function AuditPage() {
             <div className="bg-white dark:bg-botbot-darker rounded-lg shadow-md p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">Critical Events</p>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">{t('auditPage', 'criticalEvents')}</p>
                   <p className="text-2xl font-bold text-gray-900 dark:text-white">
                     {stats.criticalEvents}
                   </p>
                   <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-                    Safety & failures
+                    {t('auditPage', 'safetyAndFailures')}
                   </p>
                 </div>
                 <Shield className="w-8 h-8 text-red-500" />
@@ -408,7 +407,7 @@ export default function AuditPage() {
                   }`}
                 >
                   <PieChart className="w-4 h-4" />
-                  Analytics
+                  {t('auditPage', 'analytics')}
                 </button>
                 <button
                   onClick={() => setViewMode('timeline')}
@@ -419,7 +418,7 @@ export default function AuditPage() {
                   }`}
                 >
                   <Clock className="w-4 h-4" />
-                  Timeline
+                  {t('auditPage', 'timeline')}
                 </button>
               </div>
 
@@ -429,7 +428,7 @@ export default function AuditPage() {
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
                   <input
                     type="text"
-                    placeholder="Search logs..."
+                    placeholder={t('auditPage', 'searchLogs')}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-botbot-dark border border-gray-200 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
@@ -445,11 +444,11 @@ export default function AuditPage() {
                   onChange={(e) => setSelectedDateRange(e.target.value)}
                   className="px-4 py-2 bg-gray-50 dark:bg-botbot-dark border border-gray-200 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
                 >
-                  <option value="1">Last 24 hours</option>
-                  <option value="7">Last 7 days</option>
-                  <option value="30">Last 30 days</option>
-                  <option value="90">Last 90 days</option>
-                  <option value="all">All time</option>
+                  <option value="1">{t('auditPage', 'last24h')}</option>
+                  <option value="7">{t('auditPage', 'last7d')}</option>
+                  <option value="30">{t('auditPage', 'last30d')}</option>
+                  <option value="90">{t('auditPage', 'last90d')}</option>
+                  <option value="all">{t('auditPage', 'allTime')}</option>
                 </select>
 
                 {/* Event Type Filter */}
@@ -458,18 +457,17 @@ export default function AuditPage() {
                   onChange={(e) => setSelectedEventType(e.target.value)}
                   className="px-4 py-2 bg-gray-50 dark:bg-botbot-dark border border-gray-200 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
                 >
-                  <option value="all">All Events</option>
-                  <option value="auth">Authentication</option>
-                  <option value="robot">Robot</option>
-                  <option value="command">Commands</option>
-                  <option value="system">System</option>
-                  <option value="data">Data</option>
-                  <option value="mission">Mission</option>
-                  <option value="navigation">Navigation</option>
-                  <option value="audio">Audio</option>
-                  <option value="camera">Camera</option>
-                  <option value="safety">Safety</option>
-                  <option value="export">Export</option>
+                  <option value="all">{t('auditPage', 'allEvents')}</option>
+                  <option value="auth">{t('auditPage', 'authentication')}</option>
+                  <option value="robot">{t('auditPage', 'robot')}</option>
+                  <option value="command">{t('auditPage', 'commands')}</option>
+                  <option value="system">{t('auditPage', 'system')}</option>
+                  <option value="data">{t('auditPage', 'data')}</option>
+                  <option value="mission">{t('auditPage', 'waypoints')}</option>
+                  <option value="navigation">{t('auditPage', 'navigation')}</option>
+                  <option value="camera">{t('auditPage', 'camera')}</option>
+                  <option value="safety">{t('auditPage', 'safety')}</option>
+                  <option value="export">{t('auditPage', 'export')}</option>
                 </select>
               </div>
 
@@ -483,14 +481,14 @@ export default function AuditPage() {
                   disabled={isRefreshing}
                 >
                   <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-                  Refresh
+                  {t('auditPage', 'refresh')}
                 </button>
                 <button
                   onClick={exportLogs}
                   className="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors flex items-center gap-2"
                 >
                   <Download className="w-4 h-4" />
-                  Export
+                  {t('auditPage', 'export')}
                 </button>
                 <button
                   onClick={() => setShowDeleteModal(true)}
@@ -502,7 +500,7 @@ export default function AuditPage() {
                   }`}
                 >
                   <Trash2 className="w-4 h-4" />
-                  Clear
+                  {t('auditPage', 'clear')}
                 </button>
               </div>
             </div>
@@ -516,7 +514,7 @@ export default function AuditPage() {
                 {/* Event Types */}
                 <div className="bg-white dark:bg-botbot-darker rounded-lg shadow-md p-4">
                   <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-                    Event Distribution by Type
+                    {t('auditPage', 'eventDistribution')}
                   </h3>
                   <div className="space-y-3">
                     {Object.entries(stats.eventsByType).map(([type, count]) => {
@@ -552,7 +550,7 @@ export default function AuditPage() {
                 {/* Hourly Activity */}
                 <div className="bg-white dark:bg-botbot-darker rounded-lg shadow-md p-4">
                   <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-                    24-Hour Activity Pattern
+                    {t('auditPage', 'activityPattern')}
                   </h3>
                   <div className="flex items-end justify-between h-32 gap-1">
                     {stats.hourlyDistribution.map((count, hour) => {
@@ -585,7 +583,7 @@ export default function AuditPage() {
               {/* Top Actions */}
               <div className="bg-white dark:bg-botbot-darker rounded-lg shadow-md p-4 mb-6">
                 <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-                  Most Frequent Actions
+                  {t('auditPage', 'frequentActions')}
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                   {Object.entries(stats.eventsByAction)
@@ -623,19 +621,19 @@ export default function AuditPage() {
                   <thead className="bg-gray-50 dark:bg-botbot-dark">
                     <tr>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Time
+                        {t('auditPage', 'time')}
                       </th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Type
+                        {t('auditPage', 'type')}
                       </th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Action
+                        {t('auditPage', 'action')}
                       </th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Robot
+                        {t('auditPage', 'robot')}
                       </th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                        Details
+                        {t('auditPage', 'details')}
                       </th>
                     </tr>
                   </thead>
@@ -646,7 +644,7 @@ export default function AuditPage() {
                           <td colSpan={5} className="px-6 py-12 text-center">
                             <div className="text-gray-500 dark:text-gray-400">
                               <Activity className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                              <p>No audit logs found</p>
+                              <p>{t('auditPage', 'noAuditLogs')}</p>
                             </div>
                           </td>
                         </tr>
@@ -696,7 +694,7 @@ export default function AuditPage() {
                                 {log.event_details && Object.keys(log.event_details).length > 0 ? (
                                   <details className="cursor-pointer">
                                     <summary className="hover:text-purple-600 dark:hover:text-purple-400">
-                                      View details
+                                      {t('auditPage', 'viewDetails')}
                                     </summary>
                                     <pre className="mt-2 text-xs bg-gray-50 dark:bg-botbot-dark p-2 rounded overflow-x-auto max-w-md">
                                       {JSON.stringify(log.event_details, null, 2)}
@@ -730,12 +728,12 @@ export default function AuditPage() {
             <div className="flex items-center mb-4">
               <AlertTriangle className="w-6 h-6 text-red-500 mr-3" />
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                Clear All Audit Logs
+                {t('auditPage', 'clearAllTitle')}
               </h3>
             </div>
 
             <p className="text-gray-600 dark:text-gray-300 mb-6">
-              Are you sure you want to clear all {logs.length} audit logs? This action cannot be undone.
+              {t('auditPage', 'clearAllConfirm').replace('{count}', String(logs.length))}
             </p>
 
             <div className="flex justify-end gap-3">
@@ -743,7 +741,7 @@ export default function AuditPage() {
                 onClick={() => setShowDeleteModal(false)}
                 className="px-4 py-2 bg-gray-200 dark:bg-botbot-dark text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-botbot-dark/80 transition-colors"
               >
-                Cancel
+                {t('auditPage', 'cancel')}
               </button>
               <button
                 onClick={deleteAllLogs}
@@ -755,12 +753,12 @@ export default function AuditPage() {
                 {isDeleting ? (
                   <>
                     <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    Deleting...
+                    {t('auditPage', 'deleting')}
                   </>
                 ) : (
                   <>
                     <Trash2 className="w-4 h-4" />
-                    Clear All
+                    {t('auditPage', 'clearAll')}
                   </>
                 )}
               </button>

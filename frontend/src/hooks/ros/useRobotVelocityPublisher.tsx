@@ -7,10 +7,17 @@ import { useRobotConnection } from '@/contexts/RobotConnectionContext';
 import { useSpeedMode } from '@/contexts/SpeedModeContext';
 import { auditLogger } from '@/utils/audit-logger';
 import { Vector3 } from 'roslib';
+import { useRoleSafe } from '@/contexts/RoleContext';
+import { useHeader } from '@/contexts/HeaderContext';
 
 export default function useRobotVelocityPublisher(useDummy: boolean = false) {
   const { connection } = useRobotConnection();
   const { speedMultiplier, speedMode } = useSpeedMode();
+  const { hasControlPermission } = useRoleSafe();
+  const { joystickXZOnly } = useHeader();
+  // Ref so joystick handlers holding an older publishVelocity still see the current value
+  const xzOnlyRef = useRef(joystickXZOnly);
+  xzOnlyRef.current = joystickXZOnly;
   const lastLogTimeRef = useRef<number>(0);
   const isMovingRef = useRef<boolean>(false);
   const controlTypeRef = useRef<'joystick' | 'keyboard' | 'gamepad'>('joystick');
@@ -29,6 +36,11 @@ export default function useRobotVelocityPublisher(useDummy: boolean = false) {
   }, [connection.ros, connection.online, useDummy]);
 
   const publishVelocity = (newVelocity: Twist, inputSource?: 'joystick' | 'keyboard' | 'gamepad') => {
+    // Safety check: don't publish if no control permission
+    if (!hasControlPermission()) {
+      return;
+    }
+
     if (!velocityTopic) {
       // console.warn(
       //   'Conexão ROS não estabelecida ou offline. Não foi possível publicar.'
@@ -36,16 +48,19 @@ export default function useRobotVelocityPublisher(useDummy: boolean = false) {
       return;
     }
 
+    // X/Z-only mode: drop everything except linear X and angular Z
+    const xzOnly = xzOnlyRef.current;
+
     // Apply speed multiplier to the velocity
     const scaledVelocity: Twist = {
       linear: new Vector3({
         x: newVelocity.linear.x * speedMultiplier,
-        y: newVelocity.linear.y * speedMultiplier,
-        z: newVelocity.linear.z * speedMultiplier,
+        y: xzOnly ? 0 : newVelocity.linear.y * speedMultiplier,
+        z: xzOnly ? 0 : newVelocity.linear.z * speedMultiplier,
       }),
       angular: new Vector3({
-        x: newVelocity.angular.x * speedMultiplier,
-        y: newVelocity.angular.y * speedMultiplier,
+        x: xzOnly ? 0 : newVelocity.angular.x * speedMultiplier,
+        y: xzOnly ? 0 : newVelocity.angular.y * speedMultiplier,
         z: newVelocity.angular.z * speedMultiplier,
       }),
     };

@@ -5,6 +5,9 @@ import Container from '@/components/ui/container';
 import GamepadVisualizer from './gamepad-visualizer';
 import { useLanguage } from '@/contexts/LanguageContext';
 import useRobotActions from '@/hooks/ros/useRobotActions';
+import { useRobotProfile } from '@/contexts/RobotProfileContext';
+import { isActionHidden } from '@/config/robot-profiles';
+import { RobotActionTypeName } from '@/types/RobotActionTypes';
 import { Gamepad2, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 
@@ -76,16 +79,24 @@ export default function GamepadConfig({
 }: GamepadConfigProps) {
   const { t } = useLanguage();
   const robotActions = useRobotActions();
+  const { currentProfile } = useRobotProfile();
   const [pressedButtons, setPressedButtons] = useState<Set<number>>(new Set());
   const [selectedButton, setSelectedButton] = useState<number | null>(null);
   const [selectedAxis, setSelectedAxis] = useState<string | null>(null);
   const [gamepadConnected, setGamepadConnected] = useState(false);
   const animationFrameRef = useRef<number | undefined>(undefined);
 
-  // Get ALL available action names from robotActions
-  const availableActions = Object.keys(robotActions).filter(
-    action => action !== 'prompt' // Only exclude prompt as it needs input
-  );
+  // Actions hidden by the active profile (e.g. Go2 gestures) are not offered
+  const show = (name: RobotActionTypeName) =>
+    !!robotActions[name] && !isActionHidden(currentProfile, name);
+  const movementOptions = (
+    ['getUp', 'getDown', 'stopMove', 'balanceStand', 'jointLock', 'sit', 'riseSit'] as const
+  ).filter(show);
+  const gestureOptions = (['hello', 'stretch', 'dance'] as const).filter(show);
+  const systemOptions = (
+    ['lightOn', 'lightOff', 'antiCollisionOn', 'antiCollisionOff', 'poseOn', 'poseOff'] as const
+  ).filter(show);
+  const emergencyOptions = (['emergencyOn', 'emergencyOff'] as const).filter(show);
 
   // Gamepad monitoring
   useEffect(() => {
@@ -243,38 +254,40 @@ export default function GamepadConfig({
                 <option value="none">{t('settings', 'noAction')}</option>
 
                 {/* Movement & Posture Actions */}
-                <optgroup label={t('settings', 'movementActions')}>
-                  {robotActions.getUp && <option value="getUp">{robotActions.getUp.label}</option>}
-                  {robotActions.getDown && <option value="getDown">{robotActions.getDown.label}</option>}
-                  {robotActions.stopMove && <option value="stopMove">{robotActions.stopMove.label}</option>}
-                  {robotActions.balanceStand && <option value="balanceStand">{robotActions.balanceStand.label}</option>}
-                  {robotActions.jointLock && <option value="jointLock">{robotActions.jointLock.label}</option>}
-                  {robotActions.sit && <option value="sit">{robotActions.sit.label}</option>}
-                  {robotActions.riseSit && <option value="riseSit">{robotActions.riseSit.label}</option>}
-                </optgroup>
+                {movementOptions.length > 0 && (
+                  <optgroup label={t('settings', 'movementActions')}>
+                    {movementOptions.map(name => (
+                      <option key={name} value={name}>{robotActions[name].label}</option>
+                    ))}
+                  </optgroup>
+                )}
 
                 {/* Gesture & Animation Actions */}
-                <optgroup label={t('settings', 'gestureActions')}>
-                  {robotActions.hello && <option value="hello">{robotActions.hello.label}</option>}
-                  {robotActions.stretch && <option value="stretch">{robotActions.stretch.label}</option>}
-                  {robotActions.dance && <option value="dance">{robotActions.dance.label}</option>}
-                </optgroup>
+                {gestureOptions.length > 0 && (
+                  <optgroup label={t('settings', 'gestureActions')}>
+                    {gestureOptions.map(name => (
+                      <option key={name} value={name}>{robotActions[name].label}</option>
+                    ))}
+                  </optgroup>
+                )}
 
                 {/* System Control Actions */}
-                <optgroup label={t('settings', 'systemActions')}>
-                  {robotActions.lightOn && <option value="lightOn">{robotActions.lightOn.label}</option>}
-                  {robotActions.lightOff && <option value="lightOff">{robotActions.lightOff.label}</option>}
-                  {robotActions.antiCollisionOn && <option value="antiCollisionOn">{robotActions.antiCollisionOn.label}</option>}
-                  {robotActions.antiCollisionOff && <option value="antiCollisionOff">{robotActions.antiCollisionOff.label}</option>}
-                  {robotActions.poseOn && <option value="poseOn">{robotActions.poseOn.label}</option>}
-                  {robotActions.poseOff && <option value="poseOff">{robotActions.poseOff.label}</option>}
-                </optgroup>
+                {systemOptions.length > 0 && (
+                  <optgroup label={t('settings', 'systemActions')}>
+                    {systemOptions.map(name => (
+                      <option key={name} value={name}>{robotActions[name].label}</option>
+                    ))}
+                  </optgroup>
+                )}
 
                 {/* Emergency Actions */}
-                <optgroup label={t('settings', 'emergencyActions')}>
-                  {robotActions.emergencyOn && <option value="emergencyOn">{robotActions.emergencyOn.label}</option>}
-                  {robotActions.emergencyOff && <option value="emergencyOff">{robotActions.emergencyOff.label}</option>}
-                </optgroup>
+                {emergencyOptions.length > 0 && (
+                  <optgroup label={t('settings', 'emergencyActions')}>
+                    {emergencyOptions.map(name => (
+                      <option key={name} value={name}>{robotActions[name].label}</option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
             </div>
           </div>
@@ -349,6 +362,9 @@ export default function GamepadConfig({
               const buttonIndex = parseInt(index);
               const mapping = mappings[buttonIndex];
               const action = mapping ? robotActions[mapping as keyof typeof robotActions] : null;
+              // Persisted mapping to a profile-hidden action: execution is
+              // blocked in useRobotActions; flag it here so the user sees why.
+              const mappingDisabled = mapping ? isActionHidden(currentProfile, mapping) : false;
 
               return (
                 <div
@@ -362,8 +378,14 @@ export default function GamepadConfig({
                   )}
                 >
                   <span className="font-medium text-sm">{name}</span>
-                  <span className="text-sm text-gray-600 dark:text-gray-400">
-                    {action?.label || t('settings', 'notMapped')}
+                  <span
+                    className={cn(
+                      'text-sm text-gray-600 dark:text-gray-400',
+                      mappingDisabled && 'line-through opacity-60'
+                    )}
+                    title={mappingDisabled ? 'Disabled on this robot' : undefined}
+                  >
+                    {action ? `${action.label}${mappingDisabled ? ' (disabled)' : ''}` : t('settings', 'notMapped')}
                   </span>
                 </div>
               );

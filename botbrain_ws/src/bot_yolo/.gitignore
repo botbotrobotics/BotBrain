@@ -1,0 +1,9 @@
+# Ultralytics runtime state. docker-compose mounts models/ as YOLO_CONFIG_DIR, so
+# the library writes its own settings.json + persistent_cache.json in here (the
+# Ultralytics/ subdir comes from get_user_config_dir(sub_dir="Ultralytics")).
+# Machine-specific (settings.json holds a uuid hashed from the host MAC) and
+# recreated on first run, so it must not be versioned.
+models/Ultralytics/
+
+__pycache__/
+*.pyc

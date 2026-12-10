@@ -31,7 +31,7 @@ export function SpeedModeProvider({ children }: { children: ReactNode }) {
         .from('user_profiles')
         .select('speed_mode')
         .eq('user_id', user.id)
-        .single();
+        .single() as { data: { speed_mode: string | null } | null; error: Error | null };
 
       if (!error && profile?.speed_mode) {
         // Validate the value is a valid SpeedMode
