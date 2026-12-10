@@ -27,6 +27,7 @@ install(
     launch
   DESTINATION
     share/${PROJECT_NAME}/
+  PATTERN "__pycache__" EXCLUDE
 )
 
 install(PROGRAMS

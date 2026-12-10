@@ -1,7 +1,8 @@
 import { createBrowserClient } from '@supabase/ssr'
+import { resolveSupabaseUrl } from '@/utils/supabase-url'
 
 export function createClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const supabaseUrl = resolveSupabaseUrl()
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
   if (!supabaseUrl || !supabaseAnonKey) {

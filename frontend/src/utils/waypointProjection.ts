@@ -12,16 +12,13 @@ export interface ProjectedWaypoint {
 
 export interface CameraConfig {
   horizontalFov: number;     // Radians
-  isFrontFacing: boolean;    // true for front/thermal, false for back
+  isFrontFacing: boolean;    // true for front, false for back
 }
 
 export const DEFAULT_CAMERA_CONFIGS: Record<CameraType, CameraConfig> = {
   camera: { horizontalFov: Math.PI * 70 / 180, isFrontFacing: true },
   back: { horizontalFov: Math.PI * 70 / 180, isFrontFacing: false },
-  thermal: { horizontalFov: Math.PI * 60 / 180, isFrontFacing: true },
-  rgb: { horizontalFov: Math.PI * 70 / 180, isFrontFacing: true },
   yolo: { horizontalFov: Math.PI * 70 / 180, isFrontFacing: true },
-  moondream: { horizontalFov: Math.PI * 70 / 180, isFrontFacing: true },
 };
 
 /**

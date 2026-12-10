@@ -8,12 +8,27 @@ import { Vector2 } from 'three';
 import { Vector3 } from 'roslib';
 import useRobotStatus from '@/hooks/ros/useRobotStatus';
 import { useRobotCustomModeContext } from '@/contexts/RobotCustomModesContext';
+import { useControlPermission } from '@/hooks/useControlPermission';
+import { Lock } from 'lucide-react';
 
-export function Joysticks({ enabled }: { enabled: boolean }) {
+export function Joysticks({
+  enabled,
+  bottomOffset,
+  size = 'md',
+}: {
+  enabled: boolean;
+  bottomOffset?: number;
+  size?: 'md' | 'lg';
+}) {
+  const joystickDims =
+    size === 'lg'
+      ? { base: 160, nipple: 160, catch: 200, sideInset: 48 }
+      : { base: 120, nipple: 120, catch: 150, sideInset: 32 };
   const [isDarkMode, setIsDarkMode] = useState(false);
   const { joystickMove } = useJoystickMove();
   const { robotStatus } = useRobotStatus();
   const { isPose } = useRobotCustomModeContext();
+  const { canControl, isLoading: controlLoading } = useControlPermission();
   const isLightTheme = () => !isDarkMode;
   const leftJoystickRef = useRef<HTMLDivElement>(null);
   const rightJoystickRef = useRef<HTMLDivElement>(null);
@@ -136,7 +151,7 @@ export function Joysticks({ enabled }: { enabled: boolean }) {
               ) as HTMLElement;
               if (frontElement) {
                 const maxDistance = 40; // Maximum pixel distance the joystick can move
-                const x = options.linear.y * maxDistance; // Swap x/y based on your mapping
+                const x = -options.linear.y * maxDistance; // linear.y is left-positive (ROS), CSS x is right-positive
                 const y = -options.linear.x * maxDistance;
 
                 frontElement.style.transform = `translate(${x}px, ${y}px)`;
@@ -277,7 +292,6 @@ export function Joysticks({ enabled }: { enabled: boolean }) {
       
       // Immediately update position to get more responsive control
       if (data?.vector) {
-        console.log('Right joystick move:', data.vector.x, data.vector.y);
         rightStickTurnRef.current = new Vector3({
           y: -data.vector.y,
           z: -data.vector.x,
@@ -322,7 +336,7 @@ export function Joysticks({ enabled }: { enabled: boolean }) {
     // Create new joysticks with options optimized for responsiveness
     const options: JoystickManagerOptions = {
       mode: 'static',
-      size: 120,
+      size: joystickDims.nipple,
       position: { bottom: '50%', left: '50%' },
       color: '#8A2BE2',
       fadeTime: 100,
@@ -330,7 +344,7 @@ export function Joysticks({ enabled }: { enabled: boolean }) {
       lockY: false,
       dynamicPage: true,
       restJoystick: true,
-      catchDistance: 150, // Increased catch distance for better responsiveness
+      catchDistance: joystickDims.catch, // Increased catch distance for better responsiveness
       restOpacity: 0.6, // More visible when at rest
     };
 
@@ -469,28 +483,80 @@ export function Joysticks({ enabled }: { enabled: boolean }) {
 
   if (!enabled) return null;
 
+  const bottomClass = bottomOffset === undefined ? 'bottom-8' : '';
+  const bottomStyle =
+    bottomOffset === undefined ? {} : { bottom: `${bottomOffset}px` };
+
+  // Show locked joysticks when control permission is denied
+  const sideInsetStyle = {
+    width: `${joystickDims.base}px`,
+    height: `${joystickDims.base}px`,
+    borderRadius: `${joystickDims.base / 2}px`,
+  };
+  const leftInsetStyle = { ...sideInsetStyle, left: `${joystickDims.sideInset}px` };
+  const rightInsetStyle = { ...sideInsetStyle, right: `${joystickDims.sideInset}px` };
+
+  if (!canControl && !controlLoading) {
+    return (
+      <>
+        <div
+          className={`fixed ${bottomClass} pointer-events-none z-[9999] opacity-50`}
+          style={{
+            background: 'rgba(128, 128, 128, 0.3)',
+            backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)',
+            ...leftInsetStyle,
+            ...bottomStyle,
+          }}
+        >
+          <div className="absolute inset-0 flex items-center justify-center">
+            <Lock className="w-8 h-8 text-gray-500" />
+          </div>
+        </div>
+        <div
+          className={`fixed ${bottomClass} pointer-events-none z-[9999] opacity-50`}
+          style={{
+            background: 'rgba(128, 128, 128, 0.3)',
+            backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)',
+            ...rightInsetStyle,
+            ...bottomStyle,
+          }}
+        >
+          <div className="absolute inset-0 flex items-center justify-center">
+            <Lock className="w-8 h-8 text-gray-500" />
+          </div>
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
       <div
         ref={leftJoystickRef}
-        className="fixed left-8 bottom-8 w-[120px] h-[120px] pointer-events-auto z-[9999]"
+        className={`fixed ${bottomClass} pointer-events-auto z-[9999]`}
         style={{
           background: isLightTheme()
             ? 'rgba(45, 26, 69, 0.3)'
             : 'rgba(106, 33, 168, 0.3)',
-          borderRadius: '60px',
           backdropFilter: 'blur(8px)',
+          WebkitBackdropFilter: 'blur(8px)',
+          ...leftInsetStyle,
+          ...bottomStyle,
         }}
       />
       <div
         ref={rightJoystickRef}
-        className="fixed right-8 bottom-8 w-[120px] h-[120px] pointer-events-auto z-[9999]"
+        className={`fixed ${bottomClass} pointer-events-auto z-[9999]`}
         style={{
           background: isLightTheme()
             ? 'rgba(45, 26, 69, 0.3)'
             : 'rgba(106, 33, 168, 0.3)',
-          borderRadius: '60px',
           backdropFilter: 'blur(8px)',
+          WebkitBackdropFilter: 'blur(8px)',
+          ...rightInsetStyle,
+          ...bottomStyle,
         }}
       />
     </>

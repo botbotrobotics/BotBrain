@@ -3,6 +3,7 @@
 import RobotHeader from '@/components/robot-header';
 import SeparatorLine from '@/components/ui/separator-line';
 import { ExtrasBar } from '@/components/extras-bar';
+import { COMMAND_RAIL_GUTTER_CLASS } from '@/components/robot-command-bar';
 import ProtectedRoute from '@/components/protected-route';
 
 export default function FleetLayout({
@@ -16,7 +17,7 @@ export default function FleetLayout({
         <RobotHeader />
         <SeparatorLine />
         <ExtrasBar />
-        <main>{children}</main>
+        <main className={COMMAND_RAIL_GUTTER_CLASS}>{children}</main>
       </div>
     </ProtectedRoute>
   );

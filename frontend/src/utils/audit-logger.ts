@@ -1,7 +1,8 @@
 import { createSupabaseClient } from './supabase-client';
 import { Database } from '@/types/database.types';
+import { LOCAL_USER_ID } from './local-user';
 
-export type EventType = 'auth' | 'robot' | 'command' | 'system' | 'data' | 'mission' | 'navigation' | 'audio' | 'camera' | 'safety' | 'export';
+export type EventType = 'auth' | 'robot' | 'command' | 'system' | 'data' | 'mission' | 'navigation' | 'camera' | 'safety' | 'export' | 'iam';
 
 export type EventAction =
   // Auth events
@@ -47,6 +48,20 @@ export type EventAction =
   | 'mission_failed'
   | 'waypoint_added'
   | 'waypoints_updated'
+  // Place events
+  | 'place_created'
+  | 'place_updated'
+  | 'place_deleted'
+  | 'place_navigation_started'
+  | 'place_navigation_cancelled'
+  // Drawn path events (paths are followed literally via Nav2 /follow_path)
+  | 'path_created'
+  | 'path_updated'
+  | 'path_deleted'
+  | 'path_follow_started'
+  | 'path_follow_cancelled'
+  | 'path_follow_completed'
+  | 'path_follow_failed'
   // Navigation events
   | 'navigation_goal_set'
   | 'navigation_started'
@@ -56,12 +71,6 @@ export type EventAction =
   | 'map_loaded'
   | 'map_saved'
   | 'localization_reset'
-  // Audio events
-  | 'audio_played'
-  | 'audio_stopped'
-  | 'voice_command_sent'
-  | 'tts_generated'
-  | 'volume_changed'
   // Camera events
   | 'camera_viewed'
   | 'camera_switched'
@@ -74,7 +83,24 @@ export type EventAction =
   | 'logs_downloaded'
   | 'report_generated'
   | 'config_exported'
-  | 'map_exported';
+  | 'map_exported'
+  // IAM events
+  | 'user_invited'
+  | 'invitation_accepted'
+  | 'invitation_cancelled'
+  | 'role_changed'
+  | 'user_deactivated'
+  | 'user_deleted'
+  // Robot API key events
+  | 'robot_api_key_generated'
+  | 'robot_api_key_revoked'
+  // Robot adoption events (server-side functions write robot_adopted /
+  // robot_released / robot_ws_token_issued with the same action strings)
+  | 'robot_adopted'
+  | 'robot_released'
+  | 'robot_wifi_reconfigured'
+  | 'robot_ws_token_issued'
+  | 'robot_auth_bypass_detected';
 
 export interface AuditLogEvent {
   event_type: EventType;
@@ -104,22 +130,12 @@ export class AuditLogger {
   
   async log(event: AuditLogEvent): Promise<void> {
     try {
-      // Get current user
-      const { data: { session } } = await this.supabase.auth.getSession();
-
-      if (!session?.user) {
-        if (this.debugMode) {
-          console.warn('[AuditLogger] No user session found, skipping log:', event);
-        }
-        return;
-      }
-
       // Check if user has audit logging enabled
       const { data: profile } = await this.supabase
         .from('user_profiles')
         .select('audit_logging_enabled')
-        .eq('user_id', session.user.id)
-        .single();
+        .eq('user_id', LOCAL_USER_ID)
+        .single() as { data: { audit_logging_enabled: boolean | null } | null };
 
       // If audit logging is explicitly disabled, skip logging
       if (profile && profile.audit_logging_enabled === false) {
@@ -134,10 +150,10 @@ export class AuditLogger {
       }
 
       // Insert the log entry
-      const { data, error } = await this.supabase
-        .from('audit_logs')
+      const { data, error } = await (this.supabase
+        .from('audit_logs') as any)
         .insert({
-          user_id: session.user.id,
+          user_id: LOCAL_USER_ID,
           event_type: event.event_type,
           event_action: event.event_action,
           event_details: event.event_details || {},
@@ -261,67 +277,176 @@ export class AuditLogger {
     });
   }
 
-  // Mission-related events
-  async logMissionCreated(missionId: string, missionName: string, robotId?: string) {
+  // Waypoint route events
+  async logWaypointRouteCreated(routeId: string, routeName: string, robotId?: string) {
     await this.log({
       event_type: 'mission',
       event_action: 'mission_created',
       robot_id: robotId,
-      event_details: { mission_id: missionId, mission_name: missionName },
+      event_details: { mission_id: routeId, mission_name: routeName },
     });
   }
-  
-  async logMissionUpdated(missionId: string, missionName: string, changes: Record<string, any>) {
+
+  async logWaypointRouteUpdated(routeId: string, routeName: string, changes: Record<string, any>) {
     await this.log({
       event_type: 'mission',
       event_action: 'mission_updated',
-      event_details: { mission_id: missionId, mission_name: missionName, changes },
+      event_details: { mission_id: routeId, mission_name: routeName, changes },
     });
   }
-  
-  async logMissionDeleted(missionId: string, missionName: string) {
+
+  async logWaypointRouteDeleted(routeId: string, routeName: string) {
     await this.log({
       event_type: 'mission',
       event_action: 'mission_deleted',
-      event_details: { mission_id: missionId, mission_name: missionName },
+      event_details: { mission_id: routeId, mission_name: routeName },
     });
   }
-  
-  async logMissionStarted(missionId: string, missionName: string, robotId?: string, robotName?: string) {
+
+  async logWaypointRouteStarted(routeId: string, routeName: string, robotId?: string, robotName?: string) {
     await this.log({
       event_type: 'mission',
       event_action: 'mission_started',
       robot_id: robotId,
       robot_name: robotName,
-      event_details: { mission_id: missionId, mission_name: missionName },
+      event_details: { mission_id: routeId, mission_name: routeName },
     });
   }
-  
-  async logMissionStopped(missionId: string, missionName: string, robotId?: string, robotName?: string) {
+
+  async logWaypointRouteStopped(routeId: string, routeName: string, robotId?: string, robotName?: string) {
     await this.log({
       event_type: 'mission',
       event_action: 'mission_stopped',
       robot_id: robotId,
       robot_name: robotName,
-      event_details: { mission_id: missionId, mission_name: missionName },
+      event_details: { mission_id: routeId, mission_name: routeName },
     });
   }
-  
-  async logMissionCompleted(missionId: string, missionName: string, robotId?: string, robotName?: string) {
+
+  async logWaypointRouteCompleted(routeId: string, routeName: string, robotId?: string, robotName?: string) {
     await this.log({
       event_type: 'mission',
       event_action: 'mission_completed',
       robot_id: robotId,
       robot_name: robotName,
-      event_details: { mission_id: missionId, mission_name: missionName },
+      event_details: { mission_id: routeId, mission_name: routeName },
     });
   }
-  
-  async logWaypointsUpdated(missionId: string, missionName: string, waypointCount: number) {
+
+  async logWaypointsUpdated(routeId: string, routeName: string, waypointCount: number) {
     await this.log({
       event_type: 'mission',
       event_action: 'waypoints_updated',
-      event_details: { mission_id: missionId, mission_name: missionName, waypoint_count: waypointCount },
+      event_details: { mission_id: routeId, mission_name: routeName, waypoint_count: waypointCount },
+    });
+  }
+
+  // Place-related events
+  async logPlaceCreated(placeId: string, placeName: string, mapName: string) {
+    await this.log({
+      event_type: 'navigation',
+      event_action: 'place_created',
+      event_details: { place_id: placeId, place_name: placeName, map_name: mapName },
+    });
+  }
+
+  async logPlaceUpdated(placeId: string, placeName: string, changes: Record<string, any>) {
+    await this.log({
+      event_type: 'navigation',
+      event_action: 'place_updated',
+      event_details: { place_id: placeId, place_name: placeName, changes },
+    });
+  }
+
+  async logPlaceDeleted(placeId: string, placeName: string) {
+    await this.log({
+      event_type: 'navigation',
+      event_action: 'place_deleted',
+      event_details: { place_id: placeId, place_name: placeName },
+    });
+  }
+
+  async logPlaceNavigationStarted(placeId: string, placeName: string, position: { x: number; y: number; theta: number }, robotId?: string, robotName?: string) {
+    await this.log({
+      event_type: 'navigation',
+      event_action: 'place_navigation_started',
+      robot_id: robotId,
+      robot_name: robotName,
+      event_details: { place_id: placeId, place_name: placeName, position },
+    });
+  }
+
+  async logPlaceNavigationCancelled(placeId: string, placeName: string, robotId?: string, robotName?: string) {
+    await this.log({
+      event_type: 'navigation',
+      event_action: 'place_navigation_cancelled',
+      robot_id: robotId,
+      robot_name: robotName,
+      event_details: { place_id: placeId, place_name: placeName },
+    });
+  }
+
+  async logPathCreated(pathId: string, pathName: string, mapName: string, pointCount: number) {
+    await this.log({
+      event_type: 'navigation',
+      event_action: 'path_created',
+      event_details: { path_id: pathId, path_name: pathName, map_name: mapName, point_count: pointCount },
+    });
+  }
+
+  async logPathUpdated(pathId: string, pathName: string, changes: Record<string, any>) {
+    await this.log({
+      event_type: 'navigation',
+      event_action: 'path_updated',
+      event_details: { path_id: pathId, path_name: pathName, changes },
+    });
+  }
+
+  async logPathDeleted(pathId: string, pathName: string) {
+    await this.log({
+      event_type: 'navigation',
+      event_action: 'path_deleted',
+      event_details: { path_id: pathId, path_name: pathName },
+    });
+  }
+
+  async logPathFollowStarted(pathId: string, pathName: string, poseCount: number, lengthM: number, robotId?: string, robotName?: string) {
+    await this.log({
+      event_type: 'navigation',
+      event_action: 'path_follow_started',
+      robot_id: robotId,
+      robot_name: robotName,
+      event_details: { path_id: pathId, path_name: pathName, pose_count: poseCount, length_m: lengthM },
+    });
+  }
+
+  async logPathFollowCancelled(pathId: string, pathName: string, robotId?: string, robotName?: string) {
+    await this.log({
+      event_type: 'navigation',
+      event_action: 'path_follow_cancelled',
+      robot_id: robotId,
+      robot_name: robotName,
+      event_details: { path_id: pathId, path_name: pathName },
+    });
+  }
+
+  async logPathFollowCompleted(pathId: string, pathName: string, robotId?: string, robotName?: string) {
+    await this.log({
+      event_type: 'navigation',
+      event_action: 'path_follow_completed',
+      robot_id: robotId,
+      robot_name: robotName,
+      event_details: { path_id: pathId, path_name: pathName },
+    });
+  }
+
+  async logPathFollowFailed(pathId: string, pathName: string, error: string, robotId?: string, robotName?: string) {
+    await this.log({
+      event_type: 'navigation',
+      event_action: 'path_follow_failed',
+      robot_id: robotId,
+      robot_name: robotName,
+      event_details: { path_id: pathId, path_name: pathName, error },
     });
   }
 
@@ -373,37 +498,6 @@ export class AuditLogger {
       robot_id: robotId,
       robot_name: robotName,
       event_details: { error },
-    });
-  }
-
-  // Audio events
-  async logAudioPlayed(audioFile: string, robotId?: string, robotName?: string) {
-    await this.log({
-      event_type: 'audio',
-      event_action: 'audio_played',
-      robot_id: robotId,
-      robot_name: robotName,
-      event_details: { file: audioFile },
-    });
-  }
-
-  async logVoiceCommand(command: string, robotId?: string, robotName?: string) {
-    await this.log({
-      event_type: 'audio',
-      event_action: 'voice_command_sent',
-      robot_id: robotId,
-      robot_name: robotName,
-      event_details: { command },
-    });
-  }
-
-  async logTTSGenerated(text: string, robotId?: string, robotName?: string) {
-    await this.log({
-      event_type: 'audio',
-      event_action: 'tts_generated',
-      robot_id: robotId,
-      robot_name: robotName,
-      event_details: { text: text.substring(0, 200) }, // Limit text length
     });
   }
 
@@ -548,6 +642,27 @@ export class AuditLogger {
       robot_id: robotId,
       robot_name: robotName,
       event_details: { button, value },
+    });
+  }
+
+  // Robot API key events
+  async logRobotApiKeyGenerated(robotId: string, robotName: string, keyPrefix: string) {
+    await this.log({
+      event_type: 'system',
+      event_action: 'robot_api_key_generated',
+      robot_id: robotId,
+      robot_name: robotName,
+      event_details: { key_prefix: keyPrefix },
+    });
+  }
+
+  async logRobotApiKeyRevoked(robotId: string, robotName: string, keyPrefix: string) {
+    await this.log({
+      event_type: 'system',
+      event_action: 'robot_api_key_revoked',
+      robot_id: robotId,
+      robot_name: robotName,
+      event_details: { key_prefix: keyPrefix },
     });
   }
 }

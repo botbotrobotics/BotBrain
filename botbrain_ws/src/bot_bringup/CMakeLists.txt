@@ -8,10 +8,7 @@ endif()
 # find dependencies
 find_package(ament_cmake REQUIRED)
 find_package(rclpy REQUIRED)
-find_package(rclcpp REQUIRED)
-find_package(rclcpp_lifecycle REQUIRED)
 find_package(lifecycle_msgs REQUIRED)
-find_package(bot_custom_interfaces REQUIRED)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
@@ -31,12 +28,9 @@ install(
     config
   DESTINATION
     share/${PROJECT_NAME}/
+  PATTERN "__pycache__" EXCLUDE
 )
 
-install(PROGRAMS
-  scripts/zero_vel_publisher.py
-  DESTINATION lib/${PROJECT_NAME}
-)
 ament_python_install_package(${PROJECT_NAME})
 
 ament_package()

@@ -1,17 +1,60 @@
-planner_server:
+/**/bt_navigator:
   ros__parameters:
-    expected_planner_frequency: 5.0
-    planner_plugins: ["GridBased"]
-    GridBased:
-      plugin: "nav2_smac_planner/SmacPlanner2D"
-      allow_unknown: false
-      use_astar: true
-      motion_model_for_search: "VON_NEUMANN"
-      downsample_costmap: false
-      tolerance: 0.1
-      max_iterations: 500000
-      cost_travel_multiplier: 30.0
-
+    use_sim_time: False
+    global_frame: map
+    robot_base_frame: base_link
+    odom_topic: /odom
+    bt_loop_duration: 10
+    default_server_timeout: 20
+    wait_for_service_timeout: 10000
+    plugin_lib_names:
+      - nav2_compute_path_to_pose_action_bt_node
+      - nav2_compute_path_through_poses_action_bt_node
+      - nav2_smooth_path_action_bt_node
+      - nav2_follow_path_action_bt_node
+      - nav2_spin_action_bt_node
+      - nav2_wait_action_bt_node
+      - nav2_assisted_teleop_action_bt_node
+      - nav2_back_up_action_bt_node
+      - nav2_drive_on_heading_bt_node
+      - nav2_clear_costmap_service_bt_node
+      - nav2_is_stuck_condition_bt_node
+      - nav2_goal_reached_condition_bt_node
+      - nav2_goal_updated_condition_bt_node
+      - nav2_globally_updated_goal_condition_bt_node
+      - nav2_is_path_valid_condition_bt_node
+      - nav2_initial_pose_received_condition_bt_node
+      - nav2_reinitialize_global_localization_service_bt_node
+      - nav2_rate_controller_bt_node
+      - nav2_distance_controller_bt_node
+      - nav2_speed_controller_bt_node
+      - nav2_truncate_path_action_bt_node
+      - nav2_truncate_path_local_action_bt_node
+      - nav2_goal_updater_node_bt_node
+      - nav2_recovery_node_bt_node
+      - nav2_pipeline_sequence_bt_node
+      - nav2_round_robin_node_bt_node
+      - nav2_transform_available_condition_bt_node
+      - nav2_time_expired_condition_bt_node
+      - nav2_path_expiring_timer_condition
+      - nav2_distance_traveled_condition_bt_node
+      - nav2_single_trigger_bt_node
+      - nav2_goal_updated_controller_bt_node
+      - nav2_is_battery_low_condition_bt_node
+      - nav2_navigate_through_poses_action_bt_node
+      - nav2_navigate_to_pose_action_bt_node
+      - nav2_remove_passed_goals_action_bt_node
+      - nav2_planner_selector_bt_node
+      - nav2_controller_selector_bt_node
+      - nav2_goal_checker_selector_bt_node
+      - nav2_controller_cancel_bt_node
+      - nav2_path_longer_on_approach_bt_node
+      - nav2_wait_cancel_bt_node
+      - nav2_spin_cancel_bt_node
+      - nav2_back_up_cancel_bt_node
+      - nav2_assisted_teleop_cancel_bt_node
+      - nav2_drive_on_heading_cancel_bt_node
+      - nav2_is_battery_charging_condition_bt_node
 
 /**/controller_server:
   ros__parameters:
@@ -37,27 +80,28 @@ planner_server:
       yaw_goal_tolerance: 0.25
     FollowPath:
       plugin: "nav2_mppi_controller::MPPIController"
-      time_steps: 56
-      model_dt: 0.05
-      batch_size: 2000
-      ax_max: 0.6
-      ax_min: -0.6
-      ay_max: 0.0
-      ay_min: 0.0
-      az_max: 2.5
-      vx_std: 0.6
-      vy_std: 0.0
-      wz_std: 0.6
-      vx_max: 0.6
-      vx_min: 0.0
-      vy_max: 0.0
+      time_steps: 20
+      model_dt: 0.1
+      batch_size: 1000
+      ax_max: 0.3
+      ax_min: -0.3
+      ay_max: 0.1
+      ay_min: -0.1
+      az_max: 1.5
+      vx_std: 0.3
+      vy_std: 0.1
+      wz_std: 0.5
+      vx_max: 0.35
+      vx_min: -0.35
+      vy_max: 0.1
+      vy_min: -0.1
       wz_max: 1.0
-      iteration_count: 1
+      iteration_count: 2
       prune_distance: 1.7
-      transform_tolerance: 0.1
-      temperature: 0.3
+      transform_tolerance: 0.5
+      temperature: 0.5
       gamma: 0.015
-      motion_model: "DiffDrive"
+      motion_model: "Omni"
       visualize: true
       publish_optimal_trajectory: true
       regenerate_noises: true
@@ -94,8 +138,8 @@ planner_server:
       PreferForwardCritic:
         enabled: true
         cost_power: 1
-        cost_weight: 5.0
-        threshold_to_consider: 0.5
+        cost_weight: 6.0
+        threshold_to_consider: 0.75
       CostCritic:
         enabled: true
         cost_power: 1
@@ -109,16 +153,16 @@ planner_server:
       PathAlignCritic:
         enabled: true
         cost_power: 1
-        cost_weight: 14.0
+        cost_weight: 11.0
         max_path_occupancy_ratio: 0.05
         trajectory_point_step: 4
-        threshold_to_consider: 0.5
+        threshold_to_consider: 0.75
         offset_from_furthest: 20
         use_path_orientations: false
       PathFollowCritic:
         enabled: true
         cost_power: 1
-        cost_weight: 5.0
+        cost_weight: 7.0
         offset_from_furthest: 5
         threshold_to_consider: 1.4
       PathAngleCritic:
@@ -126,16 +170,56 @@ planner_server:
         cost_power: 1
         cost_weight: 2.0
         offset_from_furthest: 4
-        threshold_to_consider: 0.5
+        threshold_to_consider: 0.75
         max_angle_to_furthest: 1.0
         mode: 0
 
-bt_navigator:
-  ros__parameters:
-    use_sim_time: false
-    default_bt_xml_filename: "navigate_w_replanning_time.xml"
+/**/local_costmap:
+  local_costmap:
+    ros__parameters:
+      global_frame: odom
+      robot_base_frame: base_link
+      transform_tolerance: 0.5
+      rolling_window: true
+      width: 4
+      height: 4
+      resolution: 0.05
+      update_frequency: 10.0
+      publish_frequency: 5.0
+      # Full grid on every publish: the dashboard reads only /local_costmap/costmap,
+      # not costmap_updates, so with partial updates its layer froze while standing.
+      always_send_full_costmap: True
 
-global_costmap:
+      footprint: "[[0.175, 0.225], [0.175, -0.225], [-0.175, -0.225], [-0.175, 0.225]]"
+      footprint_padding: 0.02
+
+      track_unknown_space: false
+      plugins: ["obstacle_layer", "inflation_layer"]
+
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        observation_sources: scan
+        footprint_clearing_enabled: true
+        scan:
+          topic: /scan
+          data_type: "LaserScan"
+          marking: true
+          clearing: true
+          obstacle_max_range: 3.0
+          obstacle_min_range: 0.3
+          raytrace_max_range: 3.5
+          raytrace_min_range: 0.9
+          min_obstacle_height: -1.0
+          max_obstacle_height: 2.0
+          observation_persistence: 0.0
+          observation_queue_length: 50
+
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        inflation_radius: 0.35
+        cost_scaling_factor: 2.5
+
+/**/global_costmap:
   global_costmap:
     ros__parameters:
       global_frame: map
@@ -144,6 +228,7 @@ global_costmap:
       publish_frequency: 2.0
       rolling_window: false
       resolution: 0.05
+      track_unknown_space: true
 
       footprint: "[[0.175, 0.225], [0.175, -0.225], [-0.175, -0.225], [-0.175, 0.225]]"
       footprint_padding: 0.02   
@@ -158,63 +243,107 @@ global_costmap:
 
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
-        observation_sources: cloud
+        observation_sources: scan
         footprint_clearing_enabled: true
-        cloud:
-          topic: /pointcloud              
-          data_type: "PointCloud2"
+        scan:
+          topic: /scan
+          data_type: "LaserScan"
           marking: true
-          clearing: true                  
-          obstacle_range: 3.0
-          raytrace_range: 3.0
-          min_obstacle_height: 0.07
-          max_obstacle_height: 1.30
-          observation_persistence: 0.0    
-          observation_queue_length: 50         
+          clearing: true
+          obstacle_max_range: 3.0
+          obstacle_min_range: 0.3
+          raytrace_max_range: 3.5
+          raytrace_min_range: 0.0
+          min_obstacle_height: -1.0
+          max_obstacle_height: 2.0
+          observation_persistence: 0.0
+          observation_queue_length: 50
 
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        inflation_radius: 0.4
-        cost_scaling_factor: 10.0
+        inflation_radius: 0.35
+        cost_scaling_factor: 2.5
 
-local_costmap:
-  local_costmap:
-    ros__parameters:
-      global_frame: odom
-      robot_base_frame: base_link
-      transform_tolerance: 0.5
-      rolling_window: true
-      width: 4
-      height: 4
-      resolution: 0.05
-      update_frequency: 10.0
-      publish_frequency: 5.0
+/**/map_server:
+  ros__parameters:
+    # yaml_filename: ""
+    service_introspection_mode: "disabled"
 
-      footprint: "[[0.175, 0.225], [0.175, -0.225], [-0.175, -0.225], [-0.175, 0.225]]"
-      footprint_padding: 0.02
+/**/planner_server:
+  ros__parameters:
+    expected_planner_frequency: 5.0
+    planner_plugins: ["GridBased"]
+    GridBased:
+      plugin: "nav2_smac_planner/SmacPlanner2D"
+      allow_unknown: false
+      use_astar: true
+      motion_model_for_search: "VON_NEUMANN"
+      downsample_costmap: false
+      tolerance: 0.1
+      max_iterations: 500000
+      cost_travel_multiplier: 30.0
 
-      track_unknown_space: false
-      plugins: ["obstacle_layer", "inflation_layer"]
+/**/smoother_server:
+  ros__parameters:
+    smoother_plugins: ["simple_smoother", "route_smoother"]
+    simple_smoother:
+      plugin: "nav2_smoother::SimpleSmoother"
+      tolerance: 1.0e-10
+      max_its: 1000
+      refinement_num: 2
+      enforce_path_inversion: True
+      do_refinement: True
+    route_smoother:
+      plugin: "nav2_smoother::SimpleSmoother"
+      tolerance: 1.0e-10
+      max_its: 1000
+      refinement_num: 5
+      enforce_path_inversion: False
+      do_refinement: True
 
-      obstacle_layer:
-        plugin: "nav2_costmap_2d::ObstacleLayer"
-        observation_sources: cloud
-        footprint_clearing_enabled: true
-        cloud:
-          topic: /pointcloud              
-          data_type: "PointCloud2"
-          marking: true
-          clearing: true                  
-          obstacle_range: 3.0
-          raytrace_range: 3.0
-          min_obstacle_height: 0.07
-          max_obstacle_height: 1.30
-          observation_persistence: 0.0    
-          observation_queue_length: 50    
+/**/behavior_server:
+  ros__parameters:
+    local_costmap_topic: /local_costmap/costmap_raw
+    global_costmap_topic: /global_costmap/costmap_raw
+    local_footprint_topic: /local_costmap/published_footprint
+    global_footprint_topic: /global_costmap/published_footprint
+    cycle_frequency: 10.0
+    behavior_plugins:
+      ["spin", "backup", "drive_on_heading", "assisted_teleop", "wait"]
+    spin:
+      plugin: "nav2_behaviors/Spin"
+    backup:
+      plugin: "nav2_behaviors/BackUp"
+      acceleration_limit: 2.5
+      deceleration_limit: -2.5
+      minimum_speed: 0.10
+    drive_on_heading:
+      plugin: "nav2_behaviors/DriveOnHeading"
+      acceleration_limit: 2.5
+      deceleration_limit: -2.5
+      minimum_speed: 0.10
+    wait:
+      plugin: "nav2_behaviors/Wait"
+    assisted_teleop:
+      plugin: "nav2_behaviors/AssistedTeleop"
+    local_frame: odom
+    global_frame: map
+    robot_base_frame: base_link
+    transform_tolerance: 0.5
+    simulate_ahead_time: 2.0
+    max_rotational_vel: 1.0
+    min_rotational_vel: 0.4
+    rotational_acc_lim: 3.2
 
-      inflation_layer:
-        plugin: "nav2_costmap_2d::InflationLayer"
-        inflation_radius: 0.4
-        cost_scaling_factor: 10.0
-
-
+/**/waypoint_follower:
+  ros__parameters:
+    loop_rate: 20
+    # true: a cancelled/failed waypoint ends the route (nav2_utils relies on this to cancel routes
+    # without deadlocking the Humble waypoint_follower)
+    stop_on_failure: true
+    service_introspection_mode: "disabled"
+    waypoint_task_executor_plugin: "wait_at_waypoint"
+    wait_at_waypoint:
+      plugin: "nav2_waypoint_follower::WaitAtWaypoint"
+      enabled: True
+      waypoint_pause_duration: 1000

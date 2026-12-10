@@ -36,7 +36,7 @@ export function useWifiControl() {
         const service = new ROSLIB.Service({
           ros: connection.ros,
           name: '/connect_wifi',
-          serviceType: 'bot_jetson_stats_interfaces/srv/ConnectWifi'
+          serviceType: 'bot_custom_interfaces/srv/ConnectWifi'
         });
 
       const request: any = {

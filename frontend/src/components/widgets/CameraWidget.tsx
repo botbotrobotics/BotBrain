@@ -11,7 +11,6 @@ import {
   CameraType,
   CameraDataSource,
   BotBrainCamera,
-  CamCamCamera,
 } from '@/types/CameraType';
 import { useNavigationTargets } from '@/contexts/NavigationTargetsContext';
 import useSmoothedPose from '@/hooks/ros/useSmoothedPose';
@@ -29,8 +28,7 @@ interface CameraWidgetProps {
   props?: {
     dataSource?: CameraDataSource;
     botbrainCamera?: BotBrainCamera;
-    camcamCamera?: CamCamCamera;
-    topic?: string;
+      topic?: string;
   };
 }
 
@@ -53,9 +51,6 @@ export function CameraWidget({
   );
   const [botbrainCamera, setBotbrainCamera] = useState<BotBrainCamera>(
     props?.botbrainCamera ?? 'frontal'
-  );
-  const [camcamCamera, setCamcamCamera] = useState<CamCamCamera>(
-    props?.camcamCamera ?? 'thermal'
   );
 
   // AR overlay states
@@ -83,7 +78,6 @@ export function CameraWidget({
     const propsToSave: Record<string, any> = {
       dataSource,
       botbrainCamera,
-      camcamCamera,
     };
 
     // Only save topic if in topic mode
@@ -99,8 +93,6 @@ export function CameraWidget({
   const getCameraType = (): CameraType => {
     if (dataSource === 'botbrain') {
       return botbrainCamera === 'frontal' ? 'camera' : 'back';
-    } else if (dataSource === 'camcam') {
-      return camcamCamera; // 'thermal' or 'rgb'
     }
     return 'camera'; // fallback for topic mode
   };
@@ -134,7 +126,6 @@ export function CameraWidget({
                 value={dataSource}
               >
                 <option value="botbrain">{t('myUI', 'botbrain')}</option>
-                <option value="camcam">{t('myUI', 'camcam')}</option>
                 <option value="topic">{t('myUI', 'byTopic')}</option>
               </select>
             </div>
@@ -187,7 +178,7 @@ export function CameraWidget({
                       )}
                     </div>
                   </div>
-                ) : dataSource === 'botbrain' ? (
+                ) : (
                   // BotBrain Camera Selection
                   <div className="flex flex-row items-center gap-2">
                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -202,23 +193,6 @@ export function CameraWidget({
                     >
                       <option value="frontal">{t('myUI', 'frontalCamera')}</option>
                       <option value="back">{t('myUI', 'backCamera')}</option>
-                    </select>
-                  </div>
-                ) : (
-                  // CamCam Camera Selection
-                  <div className="flex flex-row items-center gap-2">
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                      {t('myUI', 'camera')}:
-                    </label>
-                    <select
-                      className="bg-white dark:bg-botbot-dark text-gray-700 dark:text-white text-sm rounded-lg px-2 py-1 border border-gray-300 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-primary dark:focus:ring-botbot-purple"
-                      onChange={(e) => {
-                        setCamcamCamera(e.target.value as CamCamCamera);
-                      }}
-                      value={camcamCamera}
-                    >
-                      <option value="thermal">{t('robotCams', 'thermal')}</option>
-                      <option value="rgb">{t('myUI', 'rgbInfrared')}</option>
                     </select>
                   </div>
                 )}
@@ -255,7 +229,7 @@ export function CameraWidget({
                       navPlan={navPlan}
                     />
                   ) : (
-                    // For BotBrain or CamCam, use the appropriate camera type
+                    // For BotBrain, use the appropriate camera type
                     <RosCameraImg
                       cameraType={getCameraType()}
                       waypointArEnabled={waypointArEnabled}

@@ -39,11 +39,68 @@
     </visual>
   </link>
 
+  <!-- Mounted on the torso, not the pelvis: waist_yaw_joint is revolute, so
+       parenting to base_link left the payload behind when the waist turned.
+       Origin from g1_pkg xacro/robot.xacro (interface_joint). -->
   <joint name="base_to_g1_interface" type="fixed">
-    <parent link="base_link"/>
-    <child link="g1/interface_link"/>
-    <origin xyz="-0.081963 0.000155 0.193645" rpy="0 -1.5708 0"/>
+    <parent link="torso_link"/>
+    <child link="g1_interface"/>
+    <origin xyz="-0.077971 0.000255 0.160185" rpy="0 -1.5708 0"/>
   </joint>
+
+  <joint name="botbrain_joint" type="fixed">
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <parent link="g1_interface"/>
+    <child link="botbrain_link"/>
+  </joint>
+
+  <link name="botbrain_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://g1_pkg/meshes/botbrain.obj" scale="0.01 0.01 0.01"/>
+      </geometry>
+    </visual>
+  </link>
+
+  <!-- Camera do botbrain: nao esta em uso no G1 (a frontal e a D435 nativa,
+       definida como front_camera_link junto ao d435 mais abaixo). Mantida
+       com outro nome para nao perder a posicao do suporte. -->
+  <joint name="botbrain_camera_joint" type="fixed">
+    <origin xyz="0.0758 0.0175 0.035" rpy="0 0 0"/>
+    <parent link="botbrain_link"/>
+    <child link="botbrain_camera_link"/>
+  </joint>
+  <link name="botbrain_camera_link"/>
+
+  <joint name="back_camera_joint" type="fixed">
+    <origin xyz="-0.0758 -0.0175 0.035" rpy="0 0 3.14159"/>
+    <parent link="botbrain_link"/>
+    <child link="back_camera_link"/>
+  </joint>
+  <link name="back_camera_link"/>
+
+  <joint name="unilidar_base_joint" type="fixed">
+    <origin xyz="0.081695 0.0 0.056590" rpy="0.0 0.523599 0.0"/>
+    <parent link="g1_interface"/>
+    <child link="unilidar_base"/>
+  </joint>
+  <link name="unilidar_base"/>
+
+  <joint name="unilidar_imu_joint" type="fixed">
+    <origin xyz="0.0 0.0 0.0" rpy="0.0 0.0 1.9634954"/>
+    <parent link="unilidar_base"/>
+    <child link="unilidar_imu"/>
+  </joint>
+  <link name="unilidar_imu"/>
+
+  <!-- IMU -> lidar optical center offset (from the Unitree L2 manual) -->
+  <joint name="unilidar_lidar_joint" type="fixed">
+    <origin xyz="0.007698 0.014655 -0.00667" rpy="0 0 0"/>
+    <parent link="unilidar_imu"/>
+    <child link="unilidar_lidar"/>
+  </joint>
+  <link name="unilidar_lidar"/>
 
   <link name="pelvis_contour_link">
     <inertial>
@@ -576,18 +633,24 @@
     <child link="imu_in_pelvis"/>
   </joint>
 
-  <!-- d435 -->
-  <link name="d435_link"></link>
-  <joint name="d435_joint" type="fixed">
+  <!-- d435 nativa do G1 = a camera frontal em uso. Nomeada
+       front_camera_link porque o driver RealSense (camera_side="front")
+       publica sua arvore de TF sob esse nome:
+       front_camera_link -> _color_frame -> _color_optical_frame.
+       Assim os topicos /front_camera/... e os remaps existentes continuam
+       valendo, e a nuvem RGB-D passa a entrar na geometria certa:
+       torso a 42 cm, pitch 0.83078 rad = 47.6 graus para baixo. -->
+  <link name="front_camera_link"></link>
+  <joint name="front_camera_joint" type="fixed">
     <origin xyz="0.0576235 0.01753 0.41987" rpy="0 0.8307767239493009 0"/>
     <parent link="torso_link"/>
-    <child link="d435_link"/>
+    <child link="front_camera_link"/>
   </joint>
 
   <!-- mid360 -->
   <link name="mid360_link"></link>
   <joint name="mid360_joint" type="fixed">
-    <origin xyz="0.0002835 0.00003 0.40618" rpy="0 0.04014257279586953 0"/>
+    <origin xyz="0.0002835 0.00003 0.40618" rpy="3.141592653589793 0.04014257279586953 0"/>
     <parent link="torso_link"/>
     <child link="mid360_link"/>
   </joint>

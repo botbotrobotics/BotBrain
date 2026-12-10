@@ -1,0 +1,12 @@
+robot_configuration:
+  robot_model: ""
+  serial_number: ""
+  network_interface: ""
+  tita_namespace: ""
+  wifi_interface: ""
+  wifi_ssid: ""
+  wifi_password: ""
+  default_map: "dummy.db"
+  camera_serial_number:
+    front: ''
+    back: ''

@@ -6,6 +6,8 @@ import RobotActionButton from '@/components/ui/robot-action-button';
 import { useDashboard } from '@/contexts/DashboardContext';
 import { RobotActionTypeName } from '@/types/RobotActionTypes';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useRobotProfile } from '@/contexts/RobotProfileContext';
+import { isActionHidden } from '@/config/robot-profiles';
 
 // Available button actions
 const BUTTON_ACTIONS = [
@@ -48,6 +50,12 @@ export function ButtonWidget({
   props,
 }: ButtonWidgetProps) {
   const { updateWidgetProps } = useDashboard();
+  const { currentProfile } = useRobotProfile();
+
+  // Actions hidden by the active profile are not offered in the picker
+  const availableActions = BUTTON_ACTIONS.filter(
+    (action) => !isActionHidden(currentProfile, action.value)
+  );
 
   // Use props from dashboard context if available, otherwise use defaults
   const [currentTitle, setCurrentTitle] = useState(props?.title || title);
@@ -117,7 +125,7 @@ export function ButtonWidget({
                   onChange={(e) => handleButtonActionChange(e.target.value)}
                   className="w-full p-2 border rounded-md dark:bg-botbot-dark dark:border-botbot-darker appearance-none text-sm"
                 >
-                  {BUTTON_ACTIONS.map((action) => (
+                  {availableActions.map((action) => (
                     <option key={action.value} value={action.value}>
                       {action.label}
                     </option>

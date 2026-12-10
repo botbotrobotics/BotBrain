@@ -67,7 +67,7 @@ export function RecentDetectionsWidget({
         .select('id, created_at, object_identified, confidence_score, image_link')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false })
-        .limit(maxItems + 5); // Fetch a few extra to ensure we have enough
+        .limit(maxItems + 5) as { data: Omit<Detection, 'signed_url'>[] | null; error: Error | null }; // Fetch a few extra to ensure we have enough
 
       if (error) throw error;
 
@@ -110,7 +110,7 @@ export function RecentDetectionsWidget({
         .eq('user_id', user.id)
         .gt('created_at', mostRecentTimestamp)
         .order('created_at', { ascending: false })
-        .limit(10);
+        .limit(10) as { data: Omit<Detection, 'signed_url'>[] | null; error: Error | null };
 
       if (error) {
         console.error('Error fetching new detections:', error);

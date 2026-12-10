@@ -23,7 +23,7 @@
     </link>
   
     <joint name="$(arg prefix)interface_joint" type="fixed">
-        <origin rpy="0 0 0" xyz="0.030255 0 0.1478"/>
+        <origin rpy="0 0 0" xyz="0.0290 0 0.1478"/>
         <parent link="$(arg prefix)base_link"/>
         <child link="$(arg prefix)interface_link"/>
     </joint>
@@ -32,7 +32,7 @@
         <visual>
             <origin rpy="0 0 0" xyz="0 0 0"/>
             <geometry>
-                <mesh filename="package://tita_pkg/meshes/tita_interface.stl" scale="1 1 1"/>
+                <mesh filename="package://tita_pkg/meshes/tita_interface.obj" scale="0.01 0.01 0.01"/>
             </geometry>
             </visual>
         <!--<collision>
@@ -50,6 +50,36 @@
                 izz="${trunk_izz}"/>
         </inertial>-->
     </link>
+
+    <joint name="$(arg prefix)botbrain_joint" type="fixed">
+        <origin rpy="0 0 0" xyz="0 0 0"/>
+        <parent link="$(arg prefix)interface_link"/>
+        <child link="$(arg prefix)botbrain_case"/>
+    </joint>
+
+    <link name="$(arg prefix)botbrain_case">
+        <visual>
+            <origin rpy="0 0 0" xyz="0 0 0"/>
+            <geometry>
+                <mesh filename="package://tita_pkg/meshes/botbrain.obj" scale="0.01 0.01 0.01"/>
+            </geometry>
+        </visual>
+    </link>
+
+    <joint name="$(arg prefix)front_camera_joint" type="fixed">
+        <origin rpy="0 0 0" xyz="0.0758 0.0175 0.035"/>
+        <parent link="$(arg prefix)botbrain_case"/>
+        <child link="$(arg prefix)front_camera_link"/>
+    </joint>
+    <link name="$(arg prefix)front_camera_link"/>
+
+    <joint name="$(arg prefix)back_camera_joint" type="fixed">
+        <origin rpy="0 0 3.14159" xyz="-0.0758 -0.0175 0.035"/>
+        <parent link="$(arg prefix)botbrain_case"/>
+        <child link="$(arg prefix)back_camera_link"/>
+    </joint>
+    <link name="$(arg prefix)back_camera_link"/>
+
     <link name="${prefix}spad">
     </link>
     <joint name="${prefix}spad_joint" type="fixed">

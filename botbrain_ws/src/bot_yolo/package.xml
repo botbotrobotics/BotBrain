@@ -3,16 +3,22 @@
 <package format="3">
   <name>bot_yolo</name>
   <version>0.0.0</version>
-  <description>ROS2 YOLO Inference + Tracking (Ultralytics / TensorRT)</description>
-  <maintainer email="atofetti@botbot.bot">botbot</maintainer>
-  <license>MIT</license>
+  <description>Ultralytics YOLO object detection and tracking with TensorRT on NVIDIA Jetson for BotBrain</description>
+  <maintainer email="placeholder@example.invalid">BotBot</maintainer>
+  <license>AGPL-3.0-only</license>
 
-  <test_depend>ament_copyright</test_depend>
-  <test_depend>ament_flake8</test_depend>
-  <test_depend>ament_pep257</test_depend>
-  <test_depend>python3-pytest</test_depend>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclpy</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>cv_bridge</depend>
+  <depend>bot_custom_interfaces</depend>
+
+  <test_depend>ament_lint_auto</test_depend>
+  <test_depend>ament_lint_common</test_depend>
 
   <export>
-    <build_type>ament_python</build_type>
+    <build_type>ament_cmake</build_type>
   </export>
 </package>

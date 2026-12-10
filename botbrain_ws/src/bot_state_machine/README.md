@@ -1,12 +1,18 @@
 <p align="center">
   <a href="https://botbot.bot" target="_blank">
-    <img src="https://cdn.prod.website-files.com/672ed723fbdc1589fa127239/672ed83e9ab7d55f18a3c43f_BotBot%20Purple%20Logo%20(2)-p-500.png" alt="BotBot" width="180">
+    <img src="../../../docs/images/brand/botbrain_logo.png" alt="BotBot" width="250">
   </a>
 </p>
 
-# bot_state_machine
+<h1 align="center"><img src="../../../docs/images/features/orchestration.png" alt="" width="48" align="absmiddle"> bot_state_machine</h1>
 
-**Lifecycle coordination layer for ROS 2 node in the BotBot stack.**
+<p align="center"><b>Lifecycle coordination layer for ROS 2 nodes in the BotBot stack</b></p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/ROS2-Humble-blue?logo=ros" alt="ROS 2 Humble">
+  <img src="https://img.shields.io/badge/C%2B%2B-00599C?logo=cplusplus&logoColor=white" alt="C++">
+  <img src="https://img.shields.io/badge/Software-AGPL--3.0-blue" alt="AGPL-3.0">
+</p>
 
 `bot_state_machine` keeps the platform’s lifecycle nodes synchronized: it parses the node graph, applies configure/activate/deactivate transitions in the proper order, exposes a high-level command service, monitors transition events, and automatically falls back between autonomous and teleop modes when navigation nodes misbehave.
 
@@ -15,7 +21,7 @@
 This package glues the rest of the system together by:
 
 - **Coordinated Bringup/Shutdown** – Drives every node through the ROS 2 lifecycle in dependency order (CORE → NAVIGATION → accessories, etc.).
-- **Dependency Management** – Recursively validates dependencies/dependents and ensures PAYLOAD class nodes are never toggled automatically.
+- **Dependency Management** – Recursively validates dependencies/dependents before toggling a node.
 - **Event Monitoring** – Subscribes to lifecycle transition events and reacts to unexpected UNCONFIGURED/ACTIVE changes.
 - **Command Interface** – Offers a `StateMachine` service to trigger activation, deactivation, or restart for any managed node.
 - **Status Aggregation** – Publishes `bot_custom_interfaces/msg/StatusArray` with the lifecycle state, priority, and health of every node.
@@ -50,15 +56,22 @@ Finite-state machine:
 
 | File | Description |
 |------|-------------|
-| `core.json` | Core services (Docker, web socket, etc.) |
+| `core.json` | Core services |
 | `navigation.json` | Nav2 stack, localization, planners |
 | `camera.json` | RealSense / perception nodes |
-| `audio.json` | Voice pipeline |
 | `accessories.json` | Miscellaneous utilities |
 | `ia_stack.json` | AI/ML components |
-| `payload.json` | Third-party payloads that the controller only monitors |
 
-Each JSON entry contains the node name, display name, class, startup order, description, and dependency list.
+> ℹ️ **Note**
+>
+> Two nodes are deliberately **not** managed here, even though they run inside
+> the localization stack. `map_server`'s lifecycle belongs to `rtab_manager`,
+> which activates it for localization and deactivates it while mapping so that
+> only one node ever publishes `/map`; and `map_saver` is autostarted by
+> `rtab_manager.launch.py`. Adding either to `navigation.json` would put the
+> state machine and `rtab_manager` in a fight over the same transitions.
+
+Each JSON entry contains the node name, display name, `classe`, startup order, description, and dependency list.
 
 ---
 
@@ -82,17 +95,11 @@ Each JSON entry contains the node name, display name, class, startup order, desc
 
 ### `launch/state_machine.launch.py`
 
-| Input | Description |
-|-------|-------------|
-| `robot_config.yaml` (workspace root) | Provides `robot_configuration.robot_name` used as the namespace prefix. |
-| `config/` directory | Passed through the `nodes_json_path` parameter. |
-
 The launch file:
 
-1. Reads `robot_config.yaml` to determine the namespace (e.g., `g1_robot/`).
-2. Starts the `state_machine_node` lifecycle node.
-3. After the process appears, emits a `configure` transition.
-4. When the node reaches `inactive`, automatically emits `activate`.
+1. Starts the `state_machine_node` lifecycle node.
+2. After the process appears, emits a `configure` transition.
+3. When the node reaches `inactive`, automatically emits `activate`.
 
 ```bash
 # From the workspace root
@@ -108,31 +115,31 @@ ros2 launch bot_state_machine state_machine.launch.py
 
 ```bash
 # List lifecycle states for a managed node
-ros2 lifecycle get /<ns>/<node_name>
+ros2 lifecycle get /<node_name>
 
 # Manually request a transition (advanced usage)
-ros2 lifecycle set /<ns>/<node_name> deactivate
+ros2 lifecycle set /<node_name> deactivate
 ```
 
 ### State Machine Service
 
 ```bash
 # Restart a navigation node
-ros2 service call /<ns>/state_machine bot_custom_interfaces/srv/StateMachine \
-"{node: 'nav2_bt_navigator', command: 3}"
+ros2 service call /state_machine/command bot_custom_interfaces/srv/StateMachine \
+"{node: 'bt_navigator', command: 3}"
 ```
 
 ### Status Topic
 
-`/<ns>/state_machine/status` publishes `bot_custom_interfaces/msg/StatusArray` containing the lifecycle state, priority, class, and diagnostic message for each node. Use `ros2 topic echo` or plug it into dashboards.
+`/state_machine/status` publishes `bot_custom_interfaces/msg/StatusArray` containing the lifecycle state, priority, class, and diagnostic message for each node. Use `ros2 topic echo` or plug it into dashboards.
 
 ---
 
 ## Configuration Workflow
 
 1. **Declare Nodes** – Update the JSON file that matches the node’s class (e.g., `navigation.json`).
-2. **Set Dependencies** – Add `dependencies` (nodes that must be active before this node) and `dependents_of` (nodes that rely on this node for teardown ordering).
-3. **Assign Priority & Order** – `priority` impacts status reporting and UI ordering; `order` controls startup order inside each class.
+2. **Set Dependencies** – Add `dependencies` (nodes that must be active before this node).
+3. **Assign Order** – `order` controls startup order inside each class.
 4. **Deploy** – Rebuild the workspace or redeploy containers; no code changes required.
 
 The controller automatically reloads definitions on configure.
@@ -143,20 +150,27 @@ The controller automatically reloads definitions on configure.
 
 ```
 bot_state_machine/
-├── include/
-│   ├── lifecycle_manager.hpp    # Lifecycle node orchestrator
-│   ├── state_controller.hpp     # FSM controller declaration
-│   ├── graph_node.hpp           # Helpers for parsing JSON node graphs
-│   └── types.hpp                # Shared enums, structs, and timeouts
-├── src/
-│   ├── state_controller.cpp     # Bringup/bringdown logic + event manager
-│   ├── lifecycle_manager.cpp    # LifecycleNode implementation
-│   └── state_machine_node.cpp   # Main executable
-├── config/                      # JSON node graph grouped by class
-├── launch/
-│   └── state_machine.launch.py  # Lifecycle launch + auto configure/activate
-├── CMakeLists.txt / package.xml # ROS 2 build metadata
-└── README.md                    # This document
+├── config/                               # JSON node graphs grouped by class
+│   ├── accessories.json                  # Accessories configuration
+│   ├── camera.json                       # Camera configuration
+│   ├── core.json                         # Core robot configurations
+│   ├── ia_stack.json                     # AI stack configuration
+│   └── navigation.json                   # Navigation configuration
+├── include/                              # Header files (.hpp)
+│   ├── graph_node.hpp                    # Helpers for JSON parsing
+│   ├── lifecycle_manager.hpp             # Lifecycle node orchestrator
+│   ├── state_controller.hpp              # FSM controller declaration
+│   └── types.hpp                         # Shared enums, structs, and timeouts
+├── launch/                               # Launch files
+│   └── state_machine.launch.py           # Lifecycle launch + auto configure/activate
+├── src/                                  # Source code (.cpp)
+│   ├── graph_node.cpp                    # JSON parser implementation
+│   ├── lifecycle_manager.cpp             # LifecycleNode implementation
+│   ├── state_controller.cpp              # Bringup/bringdown logic + event manager
+│   └── state_machine_node.cpp            # Main executable
+├── CMakeLists.txt                        # CMake build configuration
+├── package.xml                           # Package manifest
+└── README.md                             # This file
 ```
 
 ---
@@ -164,21 +178,17 @@ bot_state_machine/
 ## Usage Examples
 
 ```bash
-# Start the state machine under a specific namespace (from robot_config.yaml)
+# Start the state machine (root namespace)
 ros2 launch bot_state_machine state_machine.launch.py
 
 # Monitor status output
-ros2 topic echo /g1_robot/state_machine/status
-
-# Force a full restart (through the service API)
-ros2 service call /g1_robot/state_machine bot_custom_interfaces/srv/StateMachine \
-"{node: 'state_machine', command: 3}"
+ros2 topic echo /state_machine/status
 ```
 
 ---
 
-<p align="center">Made with ❤️ in Brazil</p>
+<p align="center">Made with 💜 in Brazil</p>
 
 <p align="right">
-  <img src="https://cdn.prod.website-files.com/672ed723fbdc1589fa127239/67522c0342667cac3a16a994_Bot%20icon%20(1).png" alt="Bot icon" width="110">
+  <img src="../../../docs/images/brand/icon.png" width="110">
 </p>

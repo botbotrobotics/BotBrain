@@ -25,14 +25,16 @@ export type MenuActionTypeName =
   | 'labs'
   | 'ai'
   | 'maps'
-  | 'soundboard'
+  | 'waypoints'
+  | 'flows'
   | 'dPad'
   | 'fullScreen'
   | 'expandContainer'
   | 'menu'
   | 'extras'
   | 'myUi'
-  | 'health';
+  | 'botbrain'
+  | 'admin';
 
 export interface MenuActionType extends ActionType {
   iconDefaultSize?: number;
@@ -59,7 +61,13 @@ export type RobotActionTypeName =
   | 'dance'
   | 'prompt'
   | 'damping'
-  | 'zeroTorque';
+  | 'zeroTorque'
+  // G1 arm gestures
+  | 'faceWave'
+  | 'highWave'
+  | 'rightKiss'
+  | 'clap'
+  | 'soccer';
 
 export type ServiceType =
   | 'prompt'
@@ -69,8 +77,7 @@ export type ServiceType =
   | 'stop'
   | 'light'
   | 'pose'
-  | 'talk'
-  | 'delivery';
+  | 'talk';
 
 export interface RobotActionType extends ActionType {
   name: RobotActionTypeName;

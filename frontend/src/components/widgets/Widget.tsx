@@ -2,8 +2,9 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, useDragControls } from 'framer-motion';
-import { Grip, X, Maximize, Minimize, Settings } from 'lucide-react';
+import { Grip, X, Maximize, Minimize, Settings, Copy } from 'lucide-react';
 import { useDashboard } from '@/contexts/DashboardContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { cn } from '@/utils/cn';
 
 export interface WidgetProps {
@@ -49,7 +50,15 @@ export function Widget({
   const containerRef = useRef<HTMLDivElement | null>(null);
   
   // Context
-  const { updateWidgetPosition, updateWidgetSize } = useDashboard();
+  const {
+    updateWidgetPosition,
+    updateWidgetSize,
+    duplicateWidget,
+    isEditMode,
+    focusedWidgetId,
+    focusWidget,
+  } = useDashboard();
+  const { t } = useLanguage();
   const dragControls = useDragControls();
 
   // Find container on mount
@@ -178,7 +187,7 @@ export function Widget({
   return (
     <motion.div
       ref={widgetRef}
-      drag={!isMaximized}
+      drag={!isMaximized && isEditMode}
       dragControls={dragControls}
       dragListener={false}
       dragMomentum={false}
@@ -199,27 +208,31 @@ export function Widget({
       }}
       style={{
         position: 'absolute',
-        zIndex: isDragging || isResizing ? 50 : 10,
+        zIndex: isDragging || isResizing ? 50 : focusedWidgetId === id ? 30 : 10,
       }}
+      onPointerDownCapture={() => focusWidget(id)}
       className={cn(
-        'bg-white dark:bg-botbot-dark rounded-lg shadow-lg overflow-hidden hover:shadow-xl transition-shadow',
+        'bg-white dark:bg-botbot-dark rounded-lg shadow-lg overflow-visible hover:shadow-xl transition-shadow',
         isDragging && 'opacity-90'
       )}
     >
       {/* Widget header */}
       <div
-        className="flex items-center justify-between p-2 bg-gray-100 dark:bg-botbot-darker cursor-grab active:cursor-grabbing select-none"
-        onPointerDown={startDrag}
-        style={{ touchAction: 'none' }}
+        className={cn(
+          'flex items-center justify-between p-2 bg-gray-100 dark:bg-botbot-darker',
+          isEditMode && 'cursor-grab active:cursor-grabbing select-none'
+        )}
+        onPointerDown={isEditMode ? startDrag : undefined}
+        style={isEditMode ? { touchAction: 'none' } : undefined}
       >
         <div className="flex items-center">
-          <Grip className="h-4 w-4 mr-2 text-gray-500" />
+          {isEditMode && <Grip className="h-4 w-4 mr-2 text-gray-500" />}
           <h3 className="text-sm font-medium text-gray-700 dark:text-white">
             {title}
           </h3>
         </div>
         <div className="flex items-center space-x-1">
-          {onSettingsClick && (
+          {isEditMode && onSettingsClick && (
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -228,6 +241,18 @@ export function Widget({
               className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-white p-1"
             >
               <Settings className="h-4 w-4" />
+            </button>
+          )}
+          {isEditMode && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                duplicateWidget(id);
+              }}
+              className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-white p-1"
+              title={t('myUI', 'duplicateWidget')}
+            >
+              <Copy className="h-4 w-4" />
             </button>
           )}
           <button
@@ -240,20 +265,22 @@ export function Widget({
               <Maximize className="h-4 w-4" />
             )}
           </button>
-          <button
-            onClick={() => onRemove(id)}
-            className="text-gray-500 hover:text-red-500 dark:text-gray-400 dark:hover:text-red-400 p-1"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          {isEditMode && (
+            <button
+              onClick={() => onRemove(id)}
+              className="text-gray-500 hover:text-red-500 dark:text-gray-400 dark:hover:text-red-400 p-1"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
       </div>
 
       {/* Widget content */}
-      <div className="p-4 h-[calc(100%-2.5rem)] overflow-auto">{children}</div>
+      <div className="p-4 h-[calc(100%-2.5rem)] overflow-auto bg-white dark:bg-botbot-dark">{children}</div>
 
       {/* Resize handle */}
-      {!isMaximized && (
+      {!isMaximized && isEditMode && (
         <div
           className="absolute bottom-0 right-0 w-4 h-4 cursor-nwse-resize hover:bg-blue-500/20 transition-colors"
           onPointerDown={startResize}

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="soccerGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#a855f7;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#7c3aed;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <circle cx="12" cy="12" r="9"
+          stroke="url(#soccerGradient)"
+          stroke-width="2"
+          fill="none"/>
+  <polygon points="12,8 15,10.2 13.85,13.8 10.15,13.8 9,10.2"
+           stroke="url(#soccerGradient)"
+           stroke-width="1.5"
+           stroke-linejoin="round"
+           fill="none"/>
+  <path d="M12 8 L12 4" stroke="url(#soccerGradient)" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M15 10.2 L19 8.8" stroke="url(#soccerGradient)" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M13.85 13.8 L16 17.5" stroke="url(#soccerGradient)" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M10.15 13.8 L8 17.5" stroke="url(#soccerGradient)" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M9 10.2 L5 8.8" stroke="url(#soccerGradient)" stroke-width="1.5" stroke-linecap="round"/>
+</svg>

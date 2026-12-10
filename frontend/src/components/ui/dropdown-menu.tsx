@@ -7,7 +7,20 @@ import { cn } from '@/utils/cn';
 
 const DropdownMenu = DropdownMenuPrimitive.Root;
 
-const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
+// Radix generates the trigger `id` via React.useId(), which can diverge between
+// SSR and hydration when upstream client-only state shifts the tree. Suppress
+// the noise — Radix re-wires aria-controls correctly after hydration.
+const DropdownMenuTrigger = React.forwardRef<
+  React.ElementRef<typeof DropdownMenuPrimitive.Trigger>,
+  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Trigger>
+>((props, ref) => (
+  <DropdownMenuPrimitive.Trigger
+    ref={ref}
+    suppressHydrationWarning
+    {...props}
+  />
+));
+DropdownMenuTrigger.displayName = 'DropdownMenuTrigger';
 
 const DropdownMenuGroup = DropdownMenuPrimitive.Group;
 

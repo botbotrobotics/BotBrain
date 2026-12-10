@@ -1,4 +1,0 @@
-string db_basename
----
-bool success
-string message

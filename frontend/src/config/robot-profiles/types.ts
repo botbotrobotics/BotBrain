@@ -13,11 +13,22 @@ export interface RobotTopicMapping {
   camera: string;
   sportModeState: string;
   robotStatus: string;
-  thermal: string;
-  rgb: string;
   goalPose: string;
   cancelGoal: string;
   diagnostics: string;
+  // ── Optional perception topics (agent depth grounding / inspection) ──
+  /** Rear compressed camera (sensor_msgs/CompressedImage). */
+  backCamera?: string;
+  /** Front rtabmap RGBD stream (rtabmap_msgs/RGBDImage — color+depth+intrinsics). */
+  rgbdFront?: string;
+  /** Back rtabmap RGBD stream. */
+  rgbdBack?: string;
+  /** Gas sensor topic. */
+  gasSensor?: string;
+  /** Environmental sensor topic. */
+  envSensor?: string;
+  /** Motor temperature topic. */
+  motorTemp?: string;
 }
 
 export interface RobotServiceMapping {
@@ -28,12 +39,12 @@ export interface RobotServiceMapping {
   pose: string;
   mode: string;
   talk: string;
-  delivery: string;
+  /** Nav2 IsPathValid service — used to gate vision-grounded goals. */
+  isPathValid?: string;
 }
 
 export interface RobotCapabilities {
   hasCamera: boolean;
-  hasThermalCamera: boolean;
   hasLidar: boolean;
   hasArm: boolean;
   hasGripper: boolean;
@@ -85,7 +96,7 @@ export interface RobotProfile {
   hiddenActions?: string[];
 }
 
-export type RobotProfileId = 'go2-r1' | 'tita-r1' | 'g1-r1';
+export type RobotProfileId = 'go2-r1' | 'go2w-r1' | 'tita-r1' | 'g1-r1';
 
 export interface RobotProfileRegistry {
   [key: string]: RobotProfile;

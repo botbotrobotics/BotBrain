@@ -20,7 +20,7 @@
     </collision>
   </link>
   <joint name="interface_joint" type="fixed">
-      <origin rpy="0 0 0" xyz="0.00611 0 0.08196"/>
+      <origin rpy="0 0 0" xyz="0.06707 0 0.1320"/>
       <parent link="base_link"/>
       <child link="interface_link"/>
   </joint>
@@ -28,7 +28,7 @@
       <visual>
           <origin rpy="0 0 0" xyz="0 0 0"/>
           <geometry>
-              <mesh filename="package://go2w_pkg/meshes/go2w_interface.stl" scale="1 1 1"/>
+              <mesh filename="package://go2w_pkg/meshes/go2w_interface.obj" scale="0.01 0.01 0.01"/>
           </geometry>
           </visual>
       <!--<collision>
@@ -46,6 +46,36 @@
               izz="${trunk_izz}"/>
       </inertial>-->
   </link>
+
+  <joint name="botbrain_joint" type="fixed">
+      <origin rpy="0 0 0" xyz="0 0 0"/>
+      <parent link="interface_link"/>
+      <child link="botbrain_case"/>
+  </joint>
+
+  <link name="botbrain_case">
+      <visual>
+          <origin rpy="0 0 0" xyz="0 0 0"/>
+          <geometry>
+              <mesh filename="package://go2w_pkg/meshes/botbrain.obj" scale="0.01 0.01 0.01"/>
+          </geometry>
+      </visual>
+  </link>
+
+  <joint name="front_camera_joint" type="fixed">
+      <origin rpy="0 0 0" xyz="0.0758 0.0175 0.035"/>
+      <parent link="botbrain_case"/>
+      <child link="front_camera_link"/>
+  </joint>
+  <link name="front_camera_link"/>
+
+  <joint name="back_camera_joint" type="fixed">
+      <origin rpy="0 0 3.14159" xyz="-0.0758 -0.0175 0.035"/>
+      <parent link="botbrain_case"/>
+      <child link="back_camera_link"/>
+  </joint>
+  <link name="back_camera_link"/>
+
   <link name="Head_upper">
     <inertial>
       <origin xyz="0 0 0" rpy="0 0 0" />

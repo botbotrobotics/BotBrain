@@ -3,18 +3,17 @@
 <package format="3">
   <name>bot_custom_interfaces</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
-  <maintainer email="lcostanzo@botbot.bot">lucas</maintainer>
-  <license>TODO: License declaration</license>
+  <description>Custom ROS 2 messages, services and actions used across the BotBrain platform</description>
+  <maintainer email="placeholder@example.invalid">BotBot</maintainer>
+  <license>AGPL-3.0-only</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 
   <depend>std_msgs</depend>
   <depend>action_msgs</depend>
-  
+
   <build_depend>rosidl_default_generators</build_depend>
   <exec_depend>rosidl_default_runtime</exec_depend>
-  <member_of_group>rosidl_interface_packages</member_of_group> 
   <member_of_group>rosidl_interface_packages</member_of_group>
 
   <test_depend>ament_lint_auto</test_depend>

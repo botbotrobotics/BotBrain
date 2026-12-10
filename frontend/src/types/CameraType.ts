@@ -1,12 +1,10 @@
-export type CameraType = 'camera' | 'thermal' | 'rgb' | 'yolo' | 'moondream' | 'back';
+export type CameraType = 'camera' | 'yolo' | 'back';
 
 export type RobotCameraType = 'embedded' | 'sideCam';
 
-export type CameraDataSource = 'botbrain' | 'camcam' | 'topic';
+export type CameraDataSource = 'botbrain' | 'topic';
 
 export type BotBrainCamera = 'frontal' | 'back';
-
-export type CamCamCamera = 'thermal' | 'rgb';
 
 export type CameraWidgetDataType = 'camera' | 'topic';
 

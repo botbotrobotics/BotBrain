@@ -1,7 +1,9 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { Widget } from './Widget';
-import MapViewNav2 from '../map-view-nav2';
+
+const MapViewNav2 = dynamic(() => import('../map-view-nav2'), { ssr: false });
 
 interface MapWidgetProps {
   id: string;

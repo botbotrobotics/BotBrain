@@ -1,15 +1,25 @@
 'use client';
 
+import { useEffect } from 'react';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { DashboardProvider } from '@/contexts/DashboardContext';
 import { Dashboard } from '@/components/dashboard/Dashboard';
 import { useWakeLock } from '@/hooks/useWakeLock';
+import { ControlPermissionBanner } from '@/components/ui/control-permission-banner';
 
 // Force dynamic rendering to prevent static generation issues with chart components
 export const dynamic = 'force-dynamic';
 
 export default function MyUI() {
+  const { t } = useLanguage();
+
   // Keep the screen awake while on this page
   useWakeLock();
+
+  useEffect(() => {
+    document.title = t('pageTitles', 'myUI');
+  }, [t]);
+
   return (
     <>
       <div className="w-full h-[calc(100vh-56px-24px)] flex flex-col md:flex-row items-stretch justify-between relative px-1">
@@ -22,6 +32,7 @@ export default function MyUI() {
           </div>
         </div>
       </div>
+      <ControlPermissionBanner />
     </>
   );
 }

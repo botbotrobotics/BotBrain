@@ -1,10 +1,18 @@
 const path = require('path');
 
 // Determine build edition from environment variable
-const isPro = process.env.BOTBRAIN_EDITION === 'pro';
-
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  experimental: {
+    optimizePackageImports: [
+      'lucide-react',
+      '@radix-ui/react-dropdown-menu',
+      'framer-motion',
+      'date-fns',
+      'recharts',
+      'lodash',
+    ],
+  },
   webpack: (config, { isServer }) => {
     // Mock window for server-side builds
     if (isServer) {
@@ -34,21 +42,55 @@ const nextConfig = {
       uuid: require.resolve('uuid'),
     };
 
-    // === PRO/OSS BUILD SEPARATION ===
-    // Define build-time constant for Pro features
-    config.plugins.push(
-      new (require('webpack').DefinePlugin)({
-        'process.env.IS_PRO': JSON.stringify(isPro),
-        '__PRO__': JSON.stringify(isPro),
-      })
-    );
-
-    // In OSS builds, redirect Pro imports to null module
-    if (!isPro) {
-      config.resolve.alias = {
-        ...config.resolve.alias,
-        '@/app-pro': path.resolve(__dirname, 'src/lib/null-module'),
-        '@/components-pro': path.resolve(__dirname, 'src/lib/null-module'),
+    // Split heavy client-only vendor libs into their own chunks so routes
+    // that don't use them (e.g. auth, dashboard landing) avoid paying the bundle cost.
+    if (!isServer) {
+      config.optimization = config.optimization || {};
+      const existingSplit = config.optimization.splitChunks || {};
+      const existingGroups = (existingSplit && existingSplit.cacheGroups) || {};
+      config.optimization.splitChunks = {
+        ...existingSplit,
+        cacheGroups: {
+          ...existingGroups,
+          three: {
+            name: 'vendor-three',
+            test: /[\\/]node_modules[\\/](three|urdf-loader)[\\/]/,
+            chunks: 'async',
+            priority: 30,
+            reuseExistingChunk: true,
+          },
+          rosLibs: {
+            name: 'vendor-ros',
+            test: /[\\/]node_modules[\\/](roslib|ros2d|ros3d|cbor)[\\/]/,
+            // 'all' because roslib is imported synchronously in many hooks;
+            // consolidating into one cacheable chunk still beats having it
+            // mixed into framework/main.
+            chunks: 'all',
+            priority: 25,
+            reuseExistingChunk: true,
+          },
+          langchain: {
+            name: 'vendor-langchain',
+            test: /[\\/]node_modules[\\/](@langchain|langchain)[\\/]/,
+            chunks: 'async',
+            priority: 25,
+            reuseExistingChunk: true,
+          },
+          leaflet: {
+            name: 'vendor-leaflet',
+            test: /[\\/]node_modules[\\/](leaflet|react-leaflet)[\\/]/,
+            chunks: 'async',
+            priority: 25,
+            reuseExistingChunk: true,
+          },
+          apex: {
+            name: 'vendor-apex',
+            test: /[\\/]node_modules[\\/](apexcharts|react-apexcharts)[\\/]/,
+            chunks: 'async',
+            priority: 25,
+            reuseExistingChunk: true,
+          },
+        },
       };
     }
 
@@ -60,25 +102,30 @@ const nextConfig = {
     ignoreDuringBuilds: true,
   },
 
-  // Redirect Pro routes to dashboard in OSS builds
+  // Routes that are not part of this edition. Kept so an old bookmark lands
+  // on the dashboard rather than a 404.
   async redirects() {
-    if (!isPro) {
-      return [
-        { source: '/ai', destination: '/dashboard', permanent: false },
-        { source: '/ai/:path*', destination: '/dashboard', permanent: false },
-        { source: '/block-programming', destination: '/dashboard', permanent: false },
-        { source: '/block-programming/:path*', destination: '/dashboard', permanent: false },
+    return [
+        { source: '/admin', destination: '/dashboard', permanent: false },
+        { source: '/admin/:path*', destination: '/dashboard', permanent: false },
         { source: '/help', destination: '/dashboard', permanent: false },
         { source: '/help/:path*', destination: '/dashboard', permanent: false },
         { source: '/weather', destination: '/dashboard', permanent: false },
         { source: '/weather/:path*', destination: '/dashboard', permanent: false },
-        { source: '/map-edit', destination: '/dashboard', permanent: false },
-        { source: '/map-edit/:path*', destination: '/dashboard', permanent: false },
         { source: '/soundboard', destination: '/dashboard', permanent: false },
         { source: '/soundboard/:path*', destination: '/dashboard', permanent: false },
-      ];
-    }
-    return [];
+        { source: '/multi-robot', destination: '/dashboard', permanent: false },
+        { source: '/multi-robot/:path*', destination: '/dashboard', permanent: false },
+        { source: '/flow', destination: '/dashboard', permanent: false },
+        { source: '/flow/:path*', destination: '/dashboard', permanent: false },
+        // Labs, and the two pages only ever reachable from its cards.
+        { source: '/labs', destination: '/dashboard', permanent: false },
+        { source: '/labs/:path*', destination: '/dashboard', permanent: false },
+        { source: '/charts', destination: '/dashboard', permanent: false },
+        { source: '/charts/:path*', destination: '/dashboard', permanent: false },
+        { source: '/log', destination: '/dashboard', permanent: false },
+        { source: '/log/:path*', destination: '/dashboard', permanent: false },
+    ];
   },
 
   // Security headers
@@ -97,4 +144,15 @@ const nextConfig = {
   },
 };
 
-module.exports = nextConfig;
+// Optional: run `npm run analyze` to generate a bundle treemap and confirm
+// three / ros / langchain land in their own chunks.
+let withBundleAnalyzer = (cfg) => cfg;
+if (process.env.ANALYZE === 'true') {
+  try {
+    withBundleAnalyzer = require('@next/bundle-analyzer')({ enabled: true });
+  } catch {
+    console.warn('[next.config] ANALYZE=true but @next/bundle-analyzer is not installed. Run `npm install` first.');
+  }
+}
+
+module.exports = withBundleAnalyzer(nextConfig);

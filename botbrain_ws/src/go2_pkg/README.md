@@ -1,12 +1,18 @@
 <p align="center">
   <a href="https://botbot.bot" target="_blank">
-    <img src="https://cdn.prod.website-files.com/672ed723fbdc1589fa127239/672ed83e9ab7d55f18a3c43f_BotBot%20Purple%20Logo%20(2)-p-500.png" alt="BotBot" width="180">
+    <img src="../../../docs/images/brand/botbrain_logo.png" alt="BotBot" width="250">
   </a>
 </p>
 
-# go2_pkg
+<h1 align="center"><img src="../../../docs/images/features/robots.png" alt="" width="48" align="absmiddle"> go2_pkg</h1>
 
-**Unitree Go2 Quadruped Robot Hardware Interface Package**
+<p align="center"><b>Unitree Go2 Quadruped Robot Hardware Interface Package</b></p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/ROS2-Humble-blue?logo=ros" alt="ROS 2 Humble">
+  <img src="https://img.shields.io/badge/C%2B%2B-00599C?logo=cplusplus&logoColor=white" alt="C++">
+  <img src="https://img.shields.io/badge/Software-AGPL--3.0-blue" alt="AGPL-3.0">
+</p>
 
 The `go2_pkg` package provides the ROS 2 hardware abstraction layer for Unitree Go2 quadruped robots. It handles bidirectional communication with the robot, sensor data publishing, command execution, video streaming, and robot-specific services.
 
@@ -24,7 +30,10 @@ This package interfaces with the Unitree Go2 robot through ROS 2 topics, enablin
 
 ## Nodes
 
-All nodes in this package are **lifecycle nodes**, providing managed state transitions for robust startup, shutdown, and error recovery.
+The hardware interface is a single **lifecycle node**, `robot_node`, giving
+managed state transitions for robust startup, shutdown and error recovery. It is
+launched alongside `robot_state_publisher` and the pointcloud-to-laserscan
+pipeline, neither of which is a lifecycle node.
 
 ### Lifecycle Management
 
@@ -52,160 +61,111 @@ All nodes in this package are **lifecycle nodes**, providing managed state trans
 
 ```bash
 # Check current state
-ros2 lifecycle get /{namespace}/robot_read_node
+ros2 lifecycle get /robot_node
 
 # Transition through states
-ros2 lifecycle set /{namespace}/robot_read_node configure
-ros2 lifecycle set /{namespace}/robot_read_node activate
+ros2 lifecycle set /robot_node configure
+ros2 lifecycle set /robot_node activate
 
 # Deactivate (pause)
-ros2 lifecycle set /{namespace}/robot_read_node deactivate
+ros2 lifecycle set /robot_node deactivate
 
 # Cleanup (release resources)
-ros2 lifecycle set /{namespace}/robot_read_node cleanup
+ros2 lifecycle set /robot_node cleanup
 ```
 
-**Note**: The `bot_state_machine` package automatically manages lifecycle transitions for all nodes during system startup and shutdown.
+> ℹ️ **Note**
+>
+> The `bot_state_machine` package automatically manages lifecycle transitions for all nodes during system startup and shutdown.
 
 ---
 
-### robot_read_node
+### robot_node
 
-Lifecycle node that reads sensor data from the Go2 robot and publishes to ROS 2 topics.
+The single lifecycle node that talks to the robot: it reads state, bridges the
+LiDAR, and writes commands.
 
-**Executable**: `go2_read.py`
+**Executable**: `robot_node` (C++ -- `src/robot_node.cpp` + `src/robot.cpp` + `src/driver/`)
 
-**Description**: Subscribes to Unitree ROS 2 topics, processes robot state data, and publishes standard ROS 2 sensor messages. Provides odometry, IMU, joint states, battery status, and LiDAR data.
+**Description**: Wraps the Unitree SDK2 clients (`SportClient`, `RobotStateClient`,
+`VuiClient`, `ObstaclesAvoidClient`), publishes standard ROS 2 sensor messages,
+re-publishes the L1 LiDAR cloud, and exposes the robot's services.
 
 #### Publishers
 
+The six state topics below share a single 20 Hz timer; `pointcloud` and `robot_status` are driven separately.
+
 | Topic | Message Type | Rate | Description |
 |-------|--------------|------|-------------|
-| `/{namespace}/odom` | `nav_msgs/Odometry` | 50 Hz | Robot odometry (position, velocity) in base_link frame |
-| `/{namespace}/imu/data` | `sensor_msgs/Imu` | 100 Hz | IMU data (orientation, angular velocity, linear acceleration) |
-| `/{namespace}/joint_states` | `sensor_msgs/JointState` | 50 Hz | Joint positions and velocities for all 12 leg joints |
-| `/{namespace}/battery` | `sensor_msgs/BatteryState` | 1 Hz | Battery voltage, current, percentage, and health |
-| `/{namespace}/imu_temp` | `std_msgs/Float32` | 1 Hz | IMU temperature in Celsius |
-| `/{namespace}/pointcloud` | `sensor_msgs/PointCloud2` | 10 Hz | LiDAR point cloud data (if equipped) |
+| `odom` | `nav_msgs/Odometry` | 20 Hz | Frame `odom`, child `base_link` |
+| `imu/data` | `sensor_msgs/Imu` | 20 Hz | Orientation, angular velocity, acceleration (frame `imu`) |
+| `joint_states` | `sensor_msgs/JointState` | 20 Hz | All 16 leg joints (including the feet) |
+| `battery` | `sensor_msgs/BatteryState` | 20 Hz | Voltage, current, percentage, health (frame `base`) |
+| `imu_temp` | `std_msgs/Float32` | 20 Hz | IMU temperature in Celsius |
+| `motor_temp` | `bot_custom_interfaces/msg/MotorTemperature` | 20 Hz | Per-motor temperatures |
+| `pointcloud` | `sensor_msgs/PointCloud2` | per incoming cloud | The L1 LiDAR cloud, re-framed -- see below |
+| `robot_status` | `bot_custom_interfaces/msg/RobotStatus` | 0.5 Hz | Emergency-stop and light state |
 
 #### Subscribers
 
 | Topic | Message Type | Description |
 |-------|--------------|-------------|
-| `/lf/sportmodestate` | `unitree_go/SportModeState` | Unitree ROS 2 sport mode state data |
-| `/lf/lowstate` | `unitree_go/LowState` | Unitree ROS 2 low-level state data |
-| `/utlidar/robot_pose` | `geometry_msgs/PoseStamped` | Robot pose from Unitree LiDAR |
-| `/utlidar/cloud` | `sensor_msgs/PointCloud2` | Point cloud from Unitree LiDAR |
+| `cmd_vel_out` | `geometry_msgs/Twist` | Velocity commands from twist_mux (`linear.x`, `linear.y`, `angular.z`) |
+| `/utlidar/cloud` | `sensor_msgs/PointCloud2` | Raw cloud from the robot's own L1 LiDAR |
 
-#### Parameters
+> ℹ️ **Note**
+>
+> Robot state does **not** arrive over ROS, and commands do not leave over ROS.
+> The driver subscribes to the Unitree DDS channels `rt/lf/sportmodestate` and
+> `rt/lf/lowstate` directly (see `include/types.hpp`) and issues commands through
+> the SDK2 C++ clients. Neither shows up in `ros2 topic list`, so the only ROS
+> subscriptions this node reports are the two above.
 
-| Parameter Name | Type | Default Value | Description |
-|----------------|------|---------------|-------------|
-| `prefix` | string | `""` | Topic prefix (namespace) for published data |
+##### The LiDAR bridge
 
----
+The raw cloud needs three things rewritten on the way through, and each one is
+load-bearing:
 
-### lifecycle_robot_write_node
+- **QoS.** The subscription uses `rclcpp::SensorDataQoS()` (best effort) because
+  Unitree's publisher is best effort. A reliable subscription matches nothing and
+  receives silence.
+- **Timestamp.** The header is re-stamped with `this->now()`; the LiDAR's own
+  clock does not share an epoch with the ROS one.
+- **Frame.** `utlidar_lidar` is rewritten to **`radar`**, the URDF link that
+  carries the real mount transform (`radar_joint`) and that
+  `robot_state_publisher` puts on `/tf_static` as a direct child of `base_link`.
+  Nobody publishes a TF for `utlidar_lidar`, so anything downstream would fail to
+  place the points.
 
-Lifecycle node that receives ROS 2 commands and sends them to the Go2 robot.
-
-**Executable**: `go2_write.py`
-
-**Description**: Subscribes to velocity commands from twist_mux and sends them to the Go2 robot via Unitree ROS 2 API topics. Provides comprehensive services for mode switching, gait control, pose adjustment, and safety features. Monitors robot state and publishes status information.
-
-#### Publishers
-
-| Topic | Message Type | Rate | Description |
-|-------|--------------|------|-------------|
-| `/{namespace}/robot_status` | `bot_custom_interfaces/msg/RobotStatus` | 2 Hz | Robot operational status (mode, gait, emergency state) |
-| `/api/sport/request` | `unitree_api/msg/Request` | Event | Unitree sport mode API requests |
-| `/api/robot_state/request` | `unitree_api/msg/Request` | Event | Unitree robot state API requests |
-| `/api/vui/request` | `unitree_api/msg/Request` | Event | Unitree voice UI API requests |
-| `/api/obstacles_avoid/request` | `unitree_api/msg/Request` | Event | Unitree obstacle avoidance API requests |
-
-#### Subscribers
-
-| Topic | Message Type | Description |
-|-------|--------------|-------------|
-| `/{namespace}/cmd_vel_out` | `geometry_msgs/Twist` | Velocity commands from twist_mux (linear.x, linear.y, angular.z) |
-| `/lf/sportmodestate` | `unitree_go/msg/SportModeState` | Unitree sport mode state feedback |
-| `/api/sport/response` | `unitree_api/msg/Response` | Unitree sport API responses |
-| `/api/robot_state/response` | `unitree_api/msg/Response` | Unitree robot state responses |
-| `/api/vui/response` | `unitree_api/msg/Response` | Unitree voice UI responses |
+The republisher is deliberately **reliable**, unlike its source: it feeds
+`pointcloud_to_laserscan` and rosbridge, and a reliable publisher also satisfies
+best-effort subscribers, so neither side can miss it over a QoS mismatch.
 
 #### Services
 
 | Service Name | Service Type | Description |
 |--------------|--------------|-------------|
-| `/{namespace}/mode` | `bot_custom_interfaces/srv/Mode` | Switch robot operational mode (stand, walk, lie down) |
-| `/{namespace}/switch_gait` | `bot_custom_interfaces/srv/SwitchGait` | Change gait pattern (trot, walk, run) |
-| `/{namespace}/body_height` | `bot_custom_interfaces/srv/BodyHeight` | Adjust body height (-0.1 to +0.1 meters) |
-| `/{namespace}/foot_raise_height` | `bot_custom_interfaces/srv/FootRaiseHeight` | Set foot lift height during walking (0.06-0.1 m) |
-| `/{namespace}/speed_level` | `bot_custom_interfaces/srv/SpeedLevel` | Set speed level (1-5, where 5 is fastest) |
-| `/{namespace}/pose` | `bot_custom_interfaces/srv/Pose` | Set body pose (roll, pitch, yaw angles) |
-| `/{namespace}/euler` | `bot_custom_interfaces/srv/Euler` | Set orientation using Euler angles |
-| `/{namespace}/continuous_gait` | `bot_custom_interfaces/srv/ContinuousGait` | Enable continuous gait transitions |
-| `/{namespace}/switch_joystick` | `bot_custom_interfaces/srv/SwitchJoystick` | Switch between joystick control modes |
-| `/{namespace}/current_mode` | `bot_custom_interfaces/srv/CurrentMode` | Query current robot operational mode |
-| `/{namespace}/emergency_stop` | `std_srvs/srv/SetBool` | Trigger emergency stop (halts all motion) |
-| `/{namespace}/light_control` | `bot_custom_interfaces/srv/LightControl` | Control robot LED lights |
-| `/{namespace}/obstacle_avoidance` | `bot_custom_interfaces/srv/ObstacleAvoidance` | Enable/disable onboard obstacle avoidance |
+| `mode` | `bot_custom_interfaces/srv/Mode` | Switch operational mode: `damp`, `balance_stand`, `stand_up`, `stand_down`, `sit` |
+| `speed_level` | `bot_custom_interfaces/srv/SpeedLevel` | Set speed level |
+| `pose` | `bot_custom_interfaces/srv/Pose` | Set body pose (roll, pitch, yaw) |
+| `current_mode` | `bot_custom_interfaces/srv/CurrentMode` | Query the current operational mode |
+| `emergency_stop` | `std_srvs/srv/SetBool` | Trigger emergency stop (halts all motion) |
+| `light_control` | `bot_custom_interfaces/srv/LightControl` | Control the robot's LED lights |
+| `obstacle_avoidance` | `bot_custom_interfaces/srv/ObstacleAvoidance` | Enable/disable onboard obstacle avoidance |
 
 #### Parameters
 
-| Parameter Name | Type | Default Value | Description |
-|----------------|------|---------------|-------------|
-| `prefix` | string | `""` | Topic prefix (namespace) for subscribed topics |
+The node takes no parameters.
 
-**Note**:
-- On `activate`, this node automatically performs initialization sequence:
-  1. Sends `stand_down` command to lay the robot on the ground
-  2. Disables **MCF (Motion Control Framework)** mode and switches to **Sport Mode**
-  3. Sends `stand_up` command to put robot in standing position
-- On `deactivate`, this node automatically sends a stop command (zero velocity) to the robot for safety.
-
----
-
-### controller_commands_node
-
-Lifecycle node that translates game controller inputs to robot-specific commands.
-
-**Executable**: `go2_controller_commands.py`
-
-**Description**: Receives joystick button and axis events, translates them to Go2-specific commands such as mode switches, gait changes, and pose adjustments. Provides button mapping for special robot functions.
-
-#### Publishers
-
-Various command topics based on button mappings (calls services on robot_write_node)
-
-#### Subscribers
-
-| Topic | Message Type | Description |
-|-------|--------------|-------------|
-| `/{namespace}/joy` | `sensor_msgs/Joy` | Raw joystick input from joystick node |
-| `/{namespace}/controller_state` | `bot_custom_interfaces/msg/ControllerButtonsState` | Processed button states |
-
-### robot_video_stream
-
-Lifecycle node that captures and publishes video from Go2 onboard cameras.
-
-**Executable**: `go2_video_stream.py`
-
-**Description**: Connects to Go2 camera streams, decodes H.264/H.265 video, and publishes as ROS 2 Image messages. Supports multiple cameras and provides camera calibration info.
-
-#### Publishers
-
-| Topic | Message Type | Rate | Description |
-|-------|--------------|------|-------------|
-| `/{namespace}/camera/image_raw` | `sensor_msgs/Image` | 30 Hz | Raw camera image (decoded from H.264/H.265) |
-| `/{namespace}/camera/camera_info` | `sensor_msgs/CameraInfo` | 30 Hz | Camera calibration parameters |
-
-#### Parameters
-
-| Parameter Name | Type | Default Value | Description |
-|----------------|------|---------------|-------------|
-| `prefix` | string | `""` | Topic prefix for published images |
-| `network_interface` | string | `"eth0"` | Network interface for video streaming |
+> ℹ️ **Note**
+>
+> - A **`cmd_vel` watchdog** runs at 100 ms: if `cmd_vel_out` goes silent while the
+>   robot is moving, the node brakes the base rather than letting the last command
+>   stand.
+> - On `activate`, the node runs an initialization sequence:
+>   1. Sends `stand_down` to lay the robot on the ground
+>   2. Disables **MCF (Motion Control Framework)** mode and switches to **Sport Mode**
+> - On `deactivate`, the node sends a stop command (zero velocity) for safety.
 
 ---
 
@@ -213,30 +173,22 @@ Lifecycle node that captures and publishes video from Go2 onboard cameras.
 
 ### robot_interface.launch.py
 
-Main hardware interface launcher that starts all Go2 robot nodes.
+Main hardware interface launcher.
 
 **Path**: [launch/robot_interface.launch.py](launch/robot_interface.launch.py)
 
-**Description**: Launches all four lifecycle nodes for complete Go2 robot integration. Automatically configures and activates nodes (lifecycle handlers are commented out but available).
+**Description**: Brings up the Go2 hardware interface. Lifecycle transitions are
+driven by `bot_state_machine`, not by this file.
 
 #### What Gets Launched
 
-1. **robot_read_node**: Sensor data publisher
-2. **lifecycle_robot_write_node**: Command executor and robot status monitor
-3. **controller_commands_node**: Joystick command translator
-4. **robot_video_stream**: Camera stream publisher
+1. **robot_state_publisher**: publishes the TF tree from the xacro description
+2. **robot_node**: the hardware interface lifecycle node
+3. **pc2ls.launch.py**: `pointcloud_to_laserscan_node`, turning the L1 cloud into a `LaserScan`
 
 #### Launch Arguments
 
-None - Configuration read from workspace [robot_config.yaml](../../../../robot_config.yaml)
-
-#### Configuration Source
-
-```yaml
-robot_configuration:
-  robot_name: "go2_robot"          # Namespace for all nodes
-  network_interface: "eth0"         # Network interface for robot communication
-```
+None. Every node runs in the root namespace.
 
 #### Usage
 
@@ -245,14 +197,16 @@ robot_configuration:
 ros2 launch go2_pkg robot_interface.launch.py
 
 # Verify nodes are running
-ros2 node list | grep go2
+ros2 node list          # /robot_state_publisher, /robot_node, /pointcloud_to_laserscan_node
 
 # Check lifecycle states
-ros2 lifecycle list robot_read_node
-ros2 lifecycle get robot_read_node
+ros2 lifecycle list /robot_node
+ros2 lifecycle get /robot_node
 ```
 
-**Note**: This launch file is automatically included by `bot_bringup` when `robot_model: "go2"` in `robot_config.yaml`.
+> ℹ️ **Note**
+>
+> This launch file is automatically included by `bot_bringup` when `robot_model: "go2"` in `robot_config.yaml`.
 
 ## Configuration Files
 
@@ -266,75 +220,34 @@ Navigation2 parameters tuned specifically for Unitree Go2 quadruped kinematics a
 
 This file is automatically loaded by `bot_navigation` when Go2 is selected.
 
-### camera_config.yaml
+`use_realtime_priority` is `false`: this edition grants no real-time scheduling
+privileges to any container, so Nav2's upstream default would fail at startup.
+The file also carries no `map_saver`, `route_server`, `velocity_smoother` or
+`collision_monitor` blocks -- none of those nodes is launched here. `map_saver`
+in particular now lives in `bot_localization`'s `rtab_manager.launch.py`.
 
-Camera calibration parameters for Go2 onboard cameras.
 
-**Path**: [config/camera_config.yaml](config/camera_config.yaml)
+### Camera configuration
 
-**Description**: Configuration for Intel RealSense cameras mounted on the Go2 robot. Defines camera types, serial numbers, mounting positions, and TF transforms for single or multi-camera SLAM and perception.
+Go2 cameras are identified by **serial number only** — there is no per-package camera config file and no camera model to pick. The `realsense2_camera` driver auto-detects the RealSense model (D435, D455, …) from the connected device.
 
-#### Configuration Structure
+**Serial numbers** live in the workspace-level [`robot_config.yaml`](../../robot_config.yaml), under `camera_serial_number`:
 
 ```yaml
-camera_configuration:
-  front:
-    type: "d435i"                      # Intel RealSense camera model
-    serial_number: ""                  # Unique camera identifier
-    parent_frame: "botbrain_base"      # Parent TF frame (robot base)
-    child_frame: "front_camera_link"   # Camera TF frame name
-    tf:
-      x: 0.08                          # Forward offset (meters)
-      y: 0.0175                        # Lateral offset (meters)
-      z: 0.043                         # Vertical offset (meters)
-      roll: 0                          # Rotation around X-axis (radians)
-      pitch: 0                         # Rotation around Y-axis (radians)
-      yaw: 0                           # Rotation around Z-axis (radians)
-
-  back:
-    type: "d435i"                      # Intel RealSense D435i camera
-    serial_number: ""                  # Unique camera identifier
-    parent_frame: "botbrain_base"      # Parent TF frame (robot base)
-    child_frame: "back_camera_link"    # Camera TF frame name
-    tf:
-      x: -0.08                         # Backward offset (meters)
-      y: -0.0175                       # Lateral offset (meters)
-      z: 0.043                         # Vertical offset (meters)
-      roll: 0                          # No roll rotation
-      pitch: 0                         # No pitch rotation
-      yaw: 3.14159                     # 180° rotation (facing backward)
+robot_configuration:
+  camera_serial_number:
+    front: '123456789012'   # front RealSense serial ('' = no front camera)
+    back: '210987654321'    # rear RealSense serial ('' = no rear camera)
 ```
 
-#### Parameter Descriptions
+A camera is launched only if its serial is present: two serials → both cameras, one → that camera only, none → no camera. Keep the serials quoted (`realsense2_camera` rejects integer serials). Find them with `rs-enumerate-devices`.
 
-**Camera Identification**:
-- `type`: Camera model identifier (e.g., "d435i", "d455", "t265")
-  - Used to select appropriate ROS 2 launch parameters
-- `serial_number`: Unique device serial number
-  - Required when multiple cameras of same type are connected
-  - Ensures correct camera is launched with correct configuration
-  - Find with: `rs-enumerate-devices`
+**Camera TFs** (mounting position/orientation) are fixed joints in [`xacro/robot.xacro`](xacro/robot.xacro), parented to `botbrain_case` and published by `robot_state_publisher`:
 
-**Transform Frames**:
-- `parent_frame`: Reference frame for camera mounting
-  - Typically `"botbrain_base"` or `"base_link"`
-  - Must match frame defined in robot URDF/XACRO
-- `child_frame`: Camera's optical frame name
-  - Convention: `"{position}_camera_link"` (e.g., "front_camera_link")
-  - Published by camera drivers or static transform publishers
-
-**Transform (TF) Parameters**:
-- `x`, `y`, `z`: 3D position offset from parent frame (meters)
-  - **x**: Positive forward, negative backward
-  - **y**: Positive left, negative right (robot's perspective)
-  - **z**: Positive up, negative down
-  - Example: Front camera at `x: 0.08` is 8cm in front of base
-
-- `roll`, `pitch`, `yaw`: Rotation angles in radians
-  - **roll**: Rotation around X-axis (forward axis)
-  - **pitch**: Rotation around Y-axis (lateral axis)
-  - **yaw**: Rotation around Z-axis (vertical axis)
-  - Example: Back camera with `yaw: 3.14159` (π radians = 180°) faces backward
+| Joint | Child link | Origin `xyz` | Origin `rpy` |
+|---|---|---|---|
+| `front_camera_joint` | `front_camera_link` | `0.0758 0.0175 0.035` | `0 0 0` |
+| `back_camera_joint` | `back_camera_link` | `-0.0758 -0.0175 0.035` | `0 0 3.14159` |
 
 ## Robot Description Files
 
@@ -358,19 +271,19 @@ Visual and collision meshes in DAE/STL format:
 - `calf.dae` / `calf_mirror.dae` - Calf links
 - `foot.dae` - Foot contact links
 
-These files are used by `bot_description` for visualization in RViz and by Nav2 for collision detection.
+These files are used by `robot_state_publisher` for visualization in RViz and by Nav2 for collision detection.
 
 ## Transforms (TF)
 
 ### TF Broadcasters
 
-The robot_read_node broadcasts transforms based on odometry:
+`robot_node` broadcasts a transform from the robot's odometry:
 
 | Parent Frame | Child Frame | Source | Rate |
 |--------------|-------------|--------|------|
-| `odom` | `base_link` | Odometry integration | 50 Hz |
+| `odom` | `base_link` | `robot_node` | 20 Hz |
 
-Complete robot kinematic tree is published by `robot_state_publisher` (from `bot_description`) using joint states from this package.
+Complete robot kinematic tree is published by `robot_state_publisher`, launched from this package's `robot_interface.launch.py` using the model in `xacro/`.
 
 ## Integration with BotBrain System
 
@@ -408,10 +321,9 @@ ros2 launch go2_pkg robot_interface.launch.py
 ros2 node list
 
 # Expected output:
-# /robot_name/robot_read_node
-# /robot_name/lifecycle_robot_write_node
-# /robot_name/controller_commands_node
-# /robot_name/robot_video_stream
+# /robot_state_publisher
+# /robot_node
+# /pointcloud_to_laserscan_node
 ```
 
 ## Directory Structure
@@ -419,18 +331,22 @@ ros2 node list
 ```
 go2_pkg/
 ├── launch/
-│   └── robot_interface.launch.py     # Main hardware interface launcher
+│   ├── robot_interface.launch.py     # Main hardware interface launcher
+│   └── pc2ls.launch.py               # PointCloud to LaserScan conversion
 │
-├── scripts/
-│   ├── go2_read.py                   # Sensor data publisher node
-│   ├── go2_write.py                  # Command executor node
-│   ├── go2_controller_commands.py    # Controller translator node
-│   └── go2_video_stream.py           # Video publisher node
+├── src/
+│   ├── robot.cpp                     # Lifecycle node implementation
+│   ├── robot_node.cpp                # main() wrapper
+│   └── driver/                       # Unitree SDK2 wrapper
+│
+├── include/
+│   ├── robot.hpp                     # RobotNode class declaration
+│   ├── types.hpp                     # DDS channel names and mode enums
+│   └── driver/                       # Driver headers
 │
 ├── config/
 │   ├── nav2_params.yaml              # Navigation parameters for Go2
-│   └── camera_config.yaml            # Camera calibration
-│
+│   └── pointcloud_to_laserscan_params.yaml  # PointCloud to LaserScan filters
 ├── xacro/
 │   ├── robot.xacro                   # Main robot description
 │   ├── leg.xacro                     # Leg kinematic chain
@@ -444,12 +360,7 @@ go2_pkg/
 │   ├── calf.dae, calf_mirror.dae     # Calf meshes
 │   └── foot.dae                      # Foot mesh
 │
-├── maps/
-│   └── [environment maps]            # Pre-built maps for Go2
-│
-├── go2_pkg/
-│   └── tools/
-│       └── go2.py                    # Utility functions
+├── maps/                             # RTAB-Map databases + their .pgm/.yaml pairs
 │
 ├── go2_setup.bash                    # Environment setup script
 ├── CMakeLists.txt                    # Build configuration
@@ -460,8 +371,8 @@ go2_pkg/
 
 ---
 
-<p align="center">Made with ❤️ in Brazil</p>
+<p align="center">Made with 💜 in Brazil</p>
 
 <p align="right">
-  <img src="https://cdn.prod.website-files.com/672ed723fbdc1589fa127239/67522c0342667cac3a16a994_Bot%20icon%20(1).png" alt="Bot icon" width="110">
+  <img src="../../../docs/images/brand/icon.png" width="110">
 </p>

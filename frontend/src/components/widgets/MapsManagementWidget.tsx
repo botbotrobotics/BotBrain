@@ -16,6 +16,9 @@ import {
 } from 'lucide-react';
 import { useRosMappingServices } from '@/hooks/ros/useRosMappingServices';
 import { useNotifications } from '@/contexts/NotificationsContext';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useMapSave } from '@/hooks/useMapSave';
+import { MapSavePopup } from '@/components/maps/MapSavePopup';
 
 interface MapLocation {
   id: string;
@@ -44,6 +47,7 @@ export function MapsManagementWidget({
   onStartDrag,
   onEndDrag,
 }: MapsManagementWidgetProps) {
+  const { t } = useLanguage();
   const [selectedLocation, setSelectedLocation] = useState<string | null>(null);
   const [isMapping, setIsMapping] = useState(false);
   const [showMapNameInput, setShowMapNameInput] = useState(false);
@@ -57,7 +61,8 @@ export function MapsManagementWidget({
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   
   const { dispatch } = useNotifications();
-  
+  const mapSave = useMapSave();
+
   const {
     isConnected,
     listDatabaseFiles,
@@ -138,18 +143,22 @@ export function MapsManagementWidget({
   };
 
   const handleStopMapping = async () => {
-    try {
-      await saveDatabase();
-      await setLocalizationMode();
-      setIsMapping(false);
-      setMapName('');
-      
-      setTimeout(() => {
-        fetchMaps();
-      }, 1000);
-    } catch (error) {
-      console.error('Failed to stop mapping:', error);
-    }
+    const saved = await mapSave.run(
+      mapName,
+      async () => {
+        await saveDatabase();
+        await setLocalizationMode();
+      },
+      () => {
+        setIsMapping(false);
+        setMapName('');
+      },
+    );
+    if (!saved) return;
+
+    setTimeout(() => {
+      fetchMaps();
+    }, 1000);
   };
 
   const handleLoadMap = async (mapId: string, mapPath: string, mapName: string) => {
@@ -188,7 +197,7 @@ export function MapsManagementWidget({
       title={
         <div className="flex items-center gap-2">
           <MapPin className="w-4 h-4" />
-          <span>Maps Management</span>
+          <span>{t('myUI', 'widgetMapsManagement')}</span>
         </div>
       }
       initialPosition={initialPosition}
@@ -243,7 +252,7 @@ export function MapsManagementWidget({
                       handleStartMapping();
                     }
                   }}
-                  placeholder="Enter map name..."
+                  placeholder={t('mapsPage', 'enterMapName')}
                   className="w-full px-3 py-1.5 text-sm bg-white dark:bg-botbot-darker border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400"
                   autoFocus
                 />
@@ -251,7 +260,17 @@ export function MapsManagementWidget({
             )}
 
             {/* Mapping Timer */}
-            {isMapping && (
+            {isMapping && mapSave.isSaving && (
+              <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg px-2 py-1.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Loader2 className="w-3 h-3 text-amber-600 dark:text-amber-400 animate-spin flex-shrink-0" />
+                  <span className="text-xs font-medium text-amber-900 dark:text-amber-100 truncate">
+                    {t('mapsPage', 'savingLabel')}{mapName}
+                  </span>
+                </div>
+              </div>
+            )}
+            {isMapping && !mapSave.isSaving && (
               <div className="animate-in fade-in slide-in-from-top-2 duration-300 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg px-2 py-1.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -270,28 +289,37 @@ export function MapsManagementWidget({
             {/* Mapping Button */}
             <button
               onClick={isMapping ? handleStopMapping : handleStartMapping}
+              disabled={mapSave.isSaving}
+              aria-busy={mapSave.isSaving}
               className={`w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg transition-all duration-300 font-medium text-sm ${
-                isMapping
+                mapSave.isSaving
+                  ? 'bg-amber-500 text-white cursor-wait'
+                  : isMapping
                   ? 'bg-red-500 hover:bg-red-600 text-white'
                   : showMapNameInput && mapName.trim()
                   ? 'bg-green-500 hover:bg-green-600 text-white'
                   : 'bg-blue-500 hover:bg-blue-600 text-white'
               }`}
             >
-              {isMapping ? (
+              {mapSave.isSaving ? (
+                <>
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  <span>{t('mapsPage', 'savingMap')}</span>
+                </>
+              ) : isMapping ? (
                 <>
                   <Square className="w-3 h-3" />
-                  <span>Stop Mapping</span>
+                  <span>{t('mapsPage', 'stopMapping')}</span>
                 </>
               ) : showMapNameInput && mapName.trim() ? (
                 <>
                   <Play className="w-3 h-3" />
-                  <span>Start Mapping</span>
+                  <span>{t('mapsPage', 'startMapping')}</span>
                 </>
               ) : (
                 <>
                   <Play className="w-3 h-3" />
-                  <span>Start New Map</span>
+                  <span>{t('mapsPage', 'startNewMap')}</span>
                 </>
               )}
             </button>
@@ -407,6 +435,15 @@ export function MapsManagementWidget({
           )}
         </div>
       </div>
+
+      <MapSavePopup
+        status={mapSave.status}
+        mapName={mapSave.mapName}
+        error={mapSave.error}
+        startedAt={mapSave.startedAt}
+        onClose={mapSave.dismiss}
+        onRetry={handleStopMapping}
+      />
     </Widget>
   );
 }

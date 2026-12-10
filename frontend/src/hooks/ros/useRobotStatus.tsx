@@ -1,9 +1,7 @@
 'use client';
 
-import { useState, useEffect, SetStateAction, Dispatch } from 'react';
+import { useState, useEffect, SetStateAction, Dispatch, useCallback } from 'react';
 import { useRobotConnection } from '@/contexts/RobotConnectionContext';
-import { ROSTopicFactory } from '@/utils/ros/topics-and-services';
-import { SportModeState } from '@/interfaces/ros/SportModeState';
 import { RobotStatus } from '@/types/RobotStatus';
 import { modeStates } from '@/utils/ros/modeStates';
 import { CustomRobotStatusResponse } from '@/interfaces/ros/CustomRobotStatusResponse';
@@ -14,95 +12,88 @@ export default function useRobotStatus(_useDummy: boolean = false): {
   robotStatus: RobotStatus;
   setRobotStatus: Dispatch<SetStateAction<RobotStatus>>;
 } {
-  const { connection } = useRobotConnection();
+  const { connection, topicManager } = useRobotConnection();
   const [robotStatus, setRobotStatus] = useState<RobotStatus>(modeStates[0]);
   const { isPose, setIsPose } = useRobotCustomModeContext();
   const { light, antiCollision, setLight, setAntiCollision } =
     useRobotCustomModeContext();
 
-  useEffect(() => {
-    if (!connection.ros || !connection.online) return;
+  const handleCustomStatus = useCallback((msg: CustomRobotStatusResponse) => {
+    // `mode` comes from /robot_status. 0 means "unknown" (normal right after
+    // boot, before the first DDS packet), so it is not mapped to a status.
+    // Unknown values (4, 8, 9) fall back to the current status rather than
+    // producing `undefined`.
+    const mode = msg.mode;
+    const modeStatus =
+      typeof mode === 'number' && mode !== 0 ? modeStates[mode] : undefined;
 
-    const topicFactory = new ROSTopicFactory(connection.ros, false);
-
-    const statusTopic = topicFactory.createAndSubscribeTopic<SportModeState>(
-      'sportModeState',
-      (msg) => {
-        setRobotStatus((current) => {
-          // Se o estado atual for 'emergency' ou 'obstacleAvoidance', não permite alteração
-          if (current === 'emergency' || current === 'obstacleAvoidance') {
-            return current;
-          }
-
-          const newStatus = modeStates[msg.mode];
-          
-          // Log mode change if status actually changed
-          if (current !== newStatus && connection.connectedRobot) {
-            auditLogger.logModeChange(
-              newStatus, 
-              connection.connectedRobot.id,
-              connection.connectedRobot.name
-            );
-          }
-
-          return newStatus;
-        });
-
-        if (msg.mode === 2 && !isPose) {
-          // pose mode
-          setIsPose(true);
-        } else if (isPose) {
-          setIsPose(false);
+    setRobotStatus((current) => {
+      // Emergency stop takes precedence over the reported mode.
+      if (msg.emergency_stop && current !== 'emergency') {
+        if (connection.connectedRobot) {
+          auditLogger.logEmergencyStop(
+            connection.connectedRobot.id,
+            connection.connectedRobot.name
+          );
         }
+        return 'emergency';
       }
+
+      if (msg.emergency_stop) {
+        return current;
+      }
+
+      if (current === 'emergency') {
+        if (connection.connectedRobot) {
+          auditLogger.logCommand(
+            'emergency_stop_released',
+            connection.connectedRobot.id,
+            connection.connectedRobot.name,
+            { previous_mode: current }
+          );
+        }
+        return modeStatus ?? 'idle';
+      }
+
+      const newStatus = modeStatus ?? current;
+
+      if (current !== newStatus && connection.connectedRobot) {
+        auditLogger.logModeChange(
+          newStatus,
+          connection.connectedRobot.id,
+          connection.connectedRobot.name
+        );
+      }
+
+      return newStatus;
+    });
+
+    if (modeStatus === 'pose' && !isPose) {
+      setIsPose(true);
+    } else if (modeStatus && modeStatus !== 'pose' && isPose) {
+      setIsPose(false);
+    }
+
+    if (light !== msg.light_state) {
+      setLight(msg.light_state);
+    }
+
+    if (antiCollision !== msg.obstacle_avoidance_state) {
+      setAntiCollision(msg.obstacle_avoidance_state);
+    }
+  }, [connection.connectedRobot, light, antiCollision, setLight, setAntiCollision]);
+
+  useEffect(() => {
+    if (!connection.online || !topicManager) return;
+
+    const unsubCustom = topicManager.subscribe<CustomRobotStatusResponse>(
+      'robotStatus',
+      handleCustomStatus,
+      { persistent: true }
     );
 
-    const customStatusTopic =
-      topicFactory.createAndSubscribeTopic<CustomRobotStatusResponse>(
-        'robotStatus',
-        (msg) => {
-          setRobotStatus((current) => {
-            if (msg.emergency_stop && current !== 'emergency') {
-              // Log emergency stop activation
-              if (connection.connectedRobot) {
-                auditLogger.logEmergencyStop(
-                  connection.connectedRobot.id,
-                  connection.connectedRobot.name
-                );
-              }
-              return 'emergency';
-            } else if (!msg.emergency_stop && current === 'emergency') {
-              // Log emergency stop deactivation  
-              if (connection.connectedRobot) {
-                auditLogger.logCommand(
-                  'emergency_stop_released',
-                  connection.connectedRobot.id,
-                  connection.connectedRobot.name,
-                  { previous_mode: current }
-                );
-              }
-              return 'idle';
-            }
-
-            return current;
-          });
-
-          if (light !== msg.light_state) {
-            setLight(msg.light_state);
-          }
-
-          if (antiCollision !== msg.obstacle_avoidance_state) {
-            setAntiCollision(msg.obstacle_avoidance_state);
-          }
-        }
-      );
-
-    // Cleanup: desinscreve dos tópicos quando o componente é desmontado ou a conexão muda
-    return () => {
-      statusTopic.unsubscribe();
-      customStatusTopic.unsubscribe();
-    };
-  }, [connection.ros, connection.online, connection.connectedRobot]);
+    return unsubCustom;
+  }, [connection.online, topicManager, handleCustomStatus]);
 
   return {
     robotStatus,

@@ -25,6 +25,7 @@ import { useMemo, useCallback, useEffect, useState, useRef } from 'react';
 import { ROSTopicFactory, getRosTopic } from '@/utils/ros/topics-and-services';
 import { useRobotConnection } from '@/contexts/RobotConnectionContext';
 import useMapPose from '@/hooks/ros/useMapPose';
+import { CommandMeta, useRobotActiveCommand } from '@/contexts/ActiveCommandContext';
 import * as ROSLIB from 'roslib';
 
 interface PoseStamped {
@@ -81,15 +82,11 @@ export interface Waypoint {
   theta: number;
 }
 
-export default function useNav2Waypoints() {
-  // Log deprecation warning once per mount
-  useEffect(() => {
-    console.warn(
-      '[DEPRECATED] useNav2Waypoints is deprecated. ' +
-      'Please migrate to useFollowWaypoints which properly uses the Nav2 FollowWaypoints action server.'
-    );
-  }, []);
+export interface GoalCommandMeta extends CommandMeta {
+  kind?: 'goal' | 'place';
+}
 
+export default function useNav2Waypoints() {
   const { connection } = useRobotConnection();
   const robotPose = useMapPose();
   const [isNavigating, setIsNavigating] = useState(false);
@@ -104,6 +101,11 @@ export default function useNav2Waypoints() {
   const lastMonitorLogRef = useRef<number>(0);
   const goalTopicRef = useRef<ROSLIB.Topic<unknown> | null>(null);
   const maxRetries = 3;
+
+  const activeCommand = useRobotActiveCommand();
+  const startCommand = activeCommand?.startCommand;
+  const clearCommand = activeCommand?.clearCommand;
+  const commandTokenRef = useRef<number | null>(null);
   
   // NavigateThroughPoses action client
   const actionClient = useMemo(() => {
@@ -323,8 +325,34 @@ export default function useNav2Waypoints() {
     }
   }, [actionClient, retryCount, maxRetries]);
 
+  const resetNavigationState = useCallback(() => {
+    setIsNavigating(false);
+    setCurrentWaypointIndex(0);
+    setRetryCount(0);
+    setRemainingWaypoints([]);
+    setNavigationError(null);
+    commandTokenRef.current = null;
+  }, []);
+
+  // Our goal ended elsewhere: arrived per the robot, cancelled from another
+  // screen, or replaced by a newer command
+  useEffect(() => {
+    const token = commandTokenRef.current;
+    if (token !== null && activeCommand && !activeCommand.isCurrentCommand(token)) {
+      resetNavigationState();
+    }
+  }, [activeCommand, resetNavigationState]);
+
   // Cancel navigation
   const cancelNavigation = useCallback(() => {
+    if (activeCommand) {
+      // Stops whatever the robot runs, wherever it was sent from
+      if (!activeCommand.cancel()) return false;
+      resetNavigationState();
+      console.log('Navigation cancelled and state reset');
+      return true;
+    }
+
     if (!connection.ros || !connection.online) {
       console.warn('Cannot cancel: no ROS connection');
       return false;
@@ -351,36 +379,18 @@ export default function useNav2Waypoints() {
         console.log('Published cancel message to topic');
       }
       
-      // Also publish empty goal to stop robot (common Nav2 pattern)
-      if (goalTopicRef.current) {
-        const stopMessage: PoseStamped = {
-          header: {
-            stamp: {
-              sec: 0,
-              nanosec: 0
-            },
-            frame_id: 'map'
-          },
-          pose: {
-            position: {
-              x: 0,
-              y: 0,
-              z: 0
-            },
-            orientation: {
-              x: 0,
-              y: 0,
-              z: 0,
-              w: 1
-            }
-          }
-        };
-        
-        // Advertise the topic if needed
-        goalTopicRef.current.advertise();
-        
-        goalTopicRef.current.publish(stopMessage);
-        console.log('Published stop message to goal_pose topic');
+      // Cancel via Nav2 cancel service
+      if (connection.ros) {
+        const cancelService = new ROSLIB.Service({
+          ros: connection.ros,
+          name: '/cancel_nav2_goal',
+          serviceType: 'std_srvs/Trigger'
+        });
+        cancelService.callService({}, (result) => {
+          console.log('Nav2 cancel service response:', result);
+        }, (error) => {
+          console.error('Nav2 cancel service error:', error);
+        });
       }
       
       // Reset navigation state
@@ -396,10 +406,10 @@ export default function useNav2Waypoints() {
       console.error('Failed to cancel navigation:', error);
       return false;
     }
-  }, [connection.ros, connection.online, cancelTopic, actionClient]);
+  }, [connection.ros, connection.online, cancelTopic, actionClient, activeCommand, resetNavigationState]);
 
-  // Publish single goal (fallback for single waypoint)
-  const publishSingleGoal = useCallback((x: number, y: number, theta: number = 0) => {
+  // Publish one goal pose; the sequencing below calls this for each waypoint
+  const publishGoalPose = useCallback((x: number, y: number, theta: number = 0) => {
     if (!connection.ros || !connection.online) {
       console.warn('ROS connection not established');
       return false;
@@ -456,7 +466,14 @@ export default function useNav2Waypoints() {
       
       goalTopic.publish(goalMessage);
       console.log('Published single navigation goal successfully');
-      
+
+      // Set up waypoints for position monitoring (so arrival detection works)
+      // Only set if not already set by navigateThroughWaypointsWithFallback (which sets multiple waypoints)
+      setRemainingWaypoints(prev => prev.length === 0 ? [{ x, y, theta }] : prev);
+
+      // Set navigating state so UI can show stop button
+      setIsNavigating(true);
+
       // Also log the topic info
       console.log('Topic details:', {
         name: goalTopic.name,
@@ -470,8 +487,23 @@ export default function useNav2Waypoints() {
     }
   }, [connection.ros, connection.online]);
 
+  // Publish single goal (fallback for single waypoint)
+  const publishSingleGoal = useCallback((x: number, y: number, theta: number = 0, meta?: GoalCommandMeta) => {
+    if (!startCommand) return publishGoalPose(x, y, theta);
+
+    // Sent once the robot has dropped whatever it was running
+    const token = startCommand(
+      meta?.kind ?? 'goal',
+      { ...meta, target: { x, y, theta } },
+      () => publishGoalPose(x, y, theta)
+    );
+    if (token === null) return false;
+    commandTokenRef.current = token;
+    return true;
+  }, [publishGoalPose, startCommand]);
+
   // Navigate through waypoints with single goal fallback
-  const navigateThroughWaypointsWithFallback = useCallback((waypoints: Waypoint[]) => {
+  const navigateThroughWaypointsWithFallback = useCallback((waypoints: Waypoint[], meta?: CommandMeta) => {
     if (waypoints.length === 0) {
       console.warn('Cannot navigate: empty waypoints');
       setNavigationError('No waypoints provided');
@@ -489,8 +521,8 @@ export default function useNav2Waypoints() {
     // Send first waypoint
     const firstWaypoint = waypoints[0];
     console.log('Sending waypoint 1 of', waypoints.length, ':', firstWaypoint);
-    const success = publishSingleGoal(firstWaypoint.x, firstWaypoint.y, firstWaypoint.theta);
-    
+    const success = publishSingleGoal(firstWaypoint.x, firstWaypoint.y, firstWaypoint.theta, meta);
+
     if (!success) {
       console.error('Failed to publish first goal');
       setNavigationError('Failed to publish navigation goal');
@@ -564,7 +596,7 @@ export default function useNav2Waypoints() {
         const nextWaypoint = remainingWaypoints[nextIndex];
         console.log(`Sending waypoint ${nextIndex + 1} of ${remainingWaypoints.length}:`, nextWaypoint);
         
-        const success = publishSingleGoal(nextWaypoint.x, nextWaypoint.y, nextWaypoint.theta);
+        const success = publishGoalPose(nextWaypoint.x, nextWaypoint.y, nextWaypoint.theta);
         if (success) {
           console.log(`Successfully sent waypoint ${nextIndex + 1}, updating index from ${currentWaypointIndex} to ${nextIndex}`);
           setCurrentWaypointIndex(nextIndex);
@@ -577,6 +609,10 @@ export default function useNav2Waypoints() {
         // We've reached the last waypoint!
         console.log('Reached the last waypoint! Navigation complete.');
         setIsNavigating(false);
+        if (commandTokenRef.current !== null) {
+          clearCommand?.(commandTokenRef.current);
+          commandTokenRef.current = null;
+        }
         // Update the index to reflect we've reached the last waypoint
         // This ensures the UI knows we've completed all waypoints
         setCurrentWaypointIndex(remainingWaypoints.length - 1);
@@ -586,7 +622,7 @@ export default function useNav2Waypoints() {
         }, 100);
       }
     }
-  }, [robotPose, isNavigating, remainingWaypoints, currentWaypointIndex, goalReachedThreshold, publishSingleGoal]);
+  }, [robotPose, isNavigating, remainingWaypoints, currentWaypointIndex, goalReachedThreshold, publishGoalPose, clearCommand]);
 
   // Cleanup on unmount
   useEffect(() => {

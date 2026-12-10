@@ -9,6 +9,8 @@ import { useDashboard } from '@/contexts/DashboardContext';
 import { StickType } from '@/types/StickType';
 import { Vector3 } from 'roslib';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useControlPermission } from '@/hooks/useControlPermission';
+import { Lock } from 'lucide-react';
 
 interface JoystickWidgetProps {
   id: string;
@@ -39,6 +41,7 @@ export function JoystickWidget({
   const { updateWidgetProps } = useDashboard();
   const isLightTheme = () => !isDarkMode;
   const { t } = useLanguage();
+  const { canControl, isLoading: controlLoading } = useControlPermission();
 
   // State for settings
   const [showSettings, setShowSettings] = useState(false);
@@ -275,6 +278,21 @@ export function JoystickWidget({
               </select>
             </div>
           </div>
+        ) : !canControl && !controlLoading ? (
+          <div
+            className="flex-1 w-full h-full pointer-events-none opacity-50 flex items-center justify-center"
+            style={{
+              background: 'rgba(128, 128, 128, 0.3)',
+              borderRadius: '50%',
+              backdropFilter: 'blur(8px)',
+              WebkitBackdropFilter: 'blur(8px)',
+            }}
+          >
+            <div className="flex flex-col items-center gap-2 text-gray-500">
+              <Lock className="w-8 h-8" />
+              <span className="text-xs">{t('waypointsPage', 'controlDisabled')}</span>
+            </div>
+          </div>
         ) : (
           <div
             ref={joystickRef}
@@ -285,6 +303,7 @@ export function JoystickWidget({
                 : 'rgba(106, 33, 168, 0.3)',
               borderRadius: '50%',
               backdropFilter: 'blur(8px)',
+              WebkitBackdropFilter: 'blur(8px)',
             }}
           />
         )}

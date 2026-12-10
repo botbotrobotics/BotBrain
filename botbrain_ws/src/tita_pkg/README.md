@@ -1,17 +1,20 @@
 <p align="center">
   <a href="https://botbot.bot" target="_blank">
-    <img src="https://cdn.prod.website-files.com/672ed723fbdc1589fa127239/672ed83e9ab7d55f18a3c43f_BotBot%20Purple%20Logo%20(2)-p-500.png" alt="BotBot" width="180">
+    <img src="../../../docs/images/brand/botbrain_logo.png" alt="BotBot" width="250">
   </a>
 </p>
 
-# tita_pkg
+<h1 align="center"><img src="../../../docs/images/features/robots.png" alt="" width="48" align="absmiddle"> tita_pkg</h1>
 
-**Tita Robot Hardware Interface Package**
+<p align="center"><b>Tita Robot Hardware Interface Package</b></p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/ROS2-Humble-blue?logo=ros" alt="ROS 2 Humble">
+  <img src="https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/Software-AGPL--3.0-blue" alt="AGPL-3.0">
+</p>
 
 The `tita_pkg` package provides the ROS 2 hardware abstraction layer for Tita robots. It handles bidirectional communication with the robot, sensor data publishing, command execution, and robot-specific services through topic bridging.
-
-<!-- INSERT ROBOT IMAGE HERE -->
-<!-- ![Tita Robot](docs/tita_robot.jpg) -->
 
 ## Package Purpose
 
@@ -21,11 +24,10 @@ This package bridges the Tita robot's internal ROS 2 topics with the BotBrain fr
 - **Sensor Integration**: Publishing odometry, IMU, joint states, battery, and perception data
 - **Motion Control**: Receiving and executing velocity commands from twist_mux
 - **Robot Services**: Mode switching via service calls
-- **Controller Integration**: Translating joystick inputs to robot-specific commands
 
 ## Nodes
 
-All nodes in this package are **lifecycle nodes**, providing managed state transitions for robust startup, shutdown, and error recovery.
+The hardware interface is a single **lifecycle node**, `robot_node`, providing managed state transitions for robust startup, shutdown, and error recovery. It is launched alongside `robot_state_publisher`, which is not a lifecycle node.
 
 ### Lifecycle Management
 
@@ -53,144 +55,128 @@ All nodes in this package are **lifecycle nodes**, providing managed state trans
 
 ```bash
 # Check current state
-ros2 lifecycle get /{namespace}/robot_read_node
+ros2 lifecycle get /robot_node
 
 # Transition through states
-ros2 lifecycle set /{namespace}/robot_read_node configure
-ros2 lifecycle set /{namespace}/robot_read_node activate
+ros2 lifecycle set /robot_node configure
+ros2 lifecycle set /robot_node activate
 
 # Deactivate (pause)
-ros2 lifecycle set /{namespace}/robot_read_node deactivate
+ros2 lifecycle set /robot_node deactivate
 
 # Cleanup (release resources)
-ros2 lifecycle set /{namespace}/robot_read_node cleanup
+ros2 lifecycle set /robot_node cleanup
 ```
 
-**Note**: The `bot_state_machine` package automatically manages lifecycle transitions for all nodes during system startup and shutdown.
+> ℹ️ **Note**
+>
+> The `bot_state_machine` package automatically manages lifecycle transitions for all nodes during system startup and shutdown.
 
 ---
 
-### robot_read_node
+### robot_node
 
-Lifecycle node that subscribes to Tita internal topics and republishes to BotBrain namespace.
+The single lifecycle node that bridges the Tita to BotBrain. It both reads the
+Tita's telemetry and forwards commands back to it; earlier versions split this
+across `tita_read.py` and `tita_write.py`, which are now one node.
 
-**Executable**: `tita_read.py`
+**Executable**: `robot_node.py`
 
-**Description**: Acts as a topic bridge, subscribing to Tita's internal topics (under `tita_namespace`) and republishing data under the robot's BotBrain namespace for system-wide integration.
+**Description**: Subscribes to the Tita's own topics (under `tita_namespace`),
+republishes them as standard BotBrain topics, and forwards velocity commands the
+other way as `LocomotionCmd`. Runs on a `MultiThreadedExecutor`.
+
+> ℹ️ **Note**
+>
+> **Two different prefixes, and only one of them touches topics.**
+> `tita_namespace` is the namespace the *Tita's own* topics live under, and it is
+> read from `robot_config.yaml`. `prefix` applies to **TF frame ids only** -- no
+> published or subscribed topic is ever prefixed. Everything this node publishes
+> sits in the root namespace.
 
 #### Publishers
 
 | Topic | Message Type | Rate | Description |
 |-------|--------------|------|-------------|
-| `/{namespace}/odom` | `nav_msgs/Odometry` | 50 Hz | Robot odometry (position, velocity) from Tita chassis controller |
-| `/{namespace}/imu/data` | `sensor_msgs/Imu` | 100 Hz | IMU data (orientation, angular velocity, linear acceleration) |
-| `/{namespace}/joint_states` | `sensor_msgs/JointState` | 50 Hz | Joint positions and velocities for all leg joints |
-| `/{namespace}/battery` | `sensor_msgs/BatteryState` | 1 Hz | Aggregated battery state from left/right packs |
-| `/{namespace}/pointcloud` | `sensor_msgs/PointCloud2` | 10 Hz | 3D point cloud from Tita perception system |
-| `/{namespace}/camera/image` | `sensor_msgs/Image` | 30 Hz | Camera image feed from Tita cameras |
+| `odom` | `nav_msgs/Odometry` | per incoming message | Bridged from the Tita chassis controller |
+| `imu/data` | `sensor_msgs/Imu` | per incoming message | Re-framed to `{prefix}imu_link` |
+| `joint_states` | `sensor_msgs/JointState` | per incoming message | Leg joint positions and velocities |
+| `battery` | `sensor_msgs/BatteryState` | 1 Hz | Left and right packs aggregated; publishes nothing until **both** have been seen at least once |
+| `pointcloud` | `sensor_msgs/PointCloud2` | per incoming message | Re-framed to `{prefix}left_camera` |
+| `camera/image` | `sensor_msgs/Image` | per incoming message | Re-framed to `{prefix}right_camera` |
+| `{tita_namespace}/command/user/command` | `tita_locomotion_interfaces/msg/LocomotionCmd` | on command | Locomotion commands forwarded to the Tita controller |
+
+> ℹ️ **Note**
+>
+> Every bridged message is re-stamped with the node's own clock, so the Tita's
+> original timestamps are discarded.
 
 #### Subscribers
 
 | Topic | Message Type | Description |
 |-------|--------------|-------------|
-| `/{tita_namespace}/chassis/odometry` | `nav_msgs/Odometry` | Tita internal odometry topic |
-| `/{tita_namespace}/imu_sensor_broadcaster` | `sensor_msgs/Imu` | Tita internal IMU topic |
-| `/{tita_namespace}/joint_states` | `sensor_msgs/JointState` | Tita internal joint states |
-| `/{tita_namespace}/system/battery/left` | `sensor_msgs/BatteryState` | Tita left battery state |
-| `/{tita_namespace}/system/battery/right` | `sensor_msgs/BatteryState` | Tita right battery state |
-| `/{tita_namespace}/perception/camera/point_cloud` | `sensor_msgs/PointCloud2` | Tita perception point cloud |
-| `/{tita_namespace}/perception/camera/image/raw` | `sensor_msgs/Image` | Tita camera images |
-
-#### Parameters
-
-| Parameter Name | Type | Default Value | Description |
-|----------------|------|---------------|-------------|
-| `prefix` | string | `""` | Prefix for frame ids (e.g., `odom`, `base_link`) |
-| `tita_namespace` | string | `""` | Tita robot's internal namespace for topic bridging |
-
----
-
-### robot_write_node
-
-Lifecycle node that receives BotBrain commands and forwards them to Tita internal topics.
-
-**Executable**: `tita_write.py`
-
-**Description**: Subscribes to BotBrain velocity commands and republishes to Tita's internal command topics. Provides a service for robot mode control and configures `use_sdk` on the Tita command node.
-
-#### Publishers
-
-| Topic | Message Type | Description |
-|-------|--------------|-------------|
-| `/{tita_namespace}/command/user/command` | `tita_locomotion_interfaces/msg/LocomotionCmd` | Locomotion commands forwarded to Tita controller |
-
-#### Subscribers
-
-| Topic | Message Type | Description |
-|-------|--------------|-------------|
-| `/{namespace}/cmd_vel_out` | `geometry_msgs/Twist` | Velocity commands from twist_mux |
+| `cmd_vel_out` | `geometry_msgs/Twist` | Velocity commands from twist_mux |
+| `{tita_namespace}/chassis/odometry` | `nav_msgs/Odometry` | Tita internal odometry |
+| `{tita_namespace}/imu_sensor_broadcaster` | `sensor_msgs/Imu` | Tita internal IMU |
+| `{tita_namespace}/joint_states` | `sensor_msgs/JointState` | Tita internal joint states |
+| `{tita_namespace}/system/battery/left` | `sensor_msgs/BatteryState` | Left battery pack |
+| `{tita_namespace}/system/battery/right` | `sensor_msgs/BatteryState` | Right battery pack |
+| `{tita_namespace}/perception/camera/point_cloud` | `sensor_msgs/PointCloud2` | Tita perception point cloud |
+| `{tita_namespace}/perception/camera/image/raw` | `sensor_msgs/Image` | Tita camera images |
 
 #### Services
 
 | Service Name | Service Type | Description |
 |--------------|--------------|-------------|
-| `/{namespace}/mode` | `bot_custom_interfaces/srv/Mode` | Switch robot operational mode (stand up/down) |
+| `mode` | `bot_custom_interfaces/srv/Mode` | Switch operational mode. `stand_up` and `stand_down` are translated to `transform_up` / `transform_down`; any other string is passed through verbatim as `fsm_mode` |
 
 #### Parameters
 
 | Parameter Name | Type | Default Value | Description |
 |----------------|------|---------------|-------------|
-| `prefix` | string | `""` | Prefix for subscribed topics |
-| `tita_namespace` | string | `""` | Tita robot's internal namespace |
+| `prefix` | string | `""` | Prefix for **frame ids only** (`odom`, `base_link`, ...) |
+| `tita_namespace` | string | `""` | The Tita's own internal namespace, read from `robot_config.yaml` |
 
-**Note**:
-- On `activate`, this node attempts to set `use_sdk=true` via `/{tita_namespace}/active_command_node/set_parameters`.
+**Behaviour worth knowing**:
 
----
-
-### controller_commands_node
-
-Lifecycle node that translates game controller inputs to Tita-specific commands.
-
-**Executable**: `tita_controller_commands.py`
-
-**Description**: Receives joystick button events and calls the `mode` service to stand up or stand down based on button combos.
-
-#### Subscribers
-
-| Topic | Message Type | Description |
-|-------|--------------|-------------|
-| `/{namespace}/button_state` | `joystick_bot/msg/ControllerButtonsState` | Processed button states |
-| `/{tita_namespace}/locomotion/body/fsm_mode` | `std_msgs/String` | Current robot FSM mode |
-
----
+- **`cmd_vel` watchdog.** A 10 Hz timer publishes a zero-velocity `LocomotionCmd`
+  if `cmd_vel_out` has been silent for more than 0.3 s while the last command was
+  non-zero, logging `cmd_vel_out silent for >0.3s while moving -- stopping base`.
+  This replaces the zero-velocity heartbeat the upstream stack used to send.
+- **`fsm_mode` is pinned to `balance`** on every forwarded `cmd_vel`.
+- **`use_sdk` retry.** On `activate` the node sets `use_sdk=true` via
+  `{tita_namespace}/active_command_node/set_parameters` from a daemon thread, with
+  up to 10 attempts 10 s apart. It can therefore keep retrying for roughly 100 s
+  after activation before logging
+  `Failed to set use_sdk parameter after all retry attempts`.
 
 ## Launch Files
 
 ### robot_interface.launch.py
 
-Main hardware interface launcher that starts all Tita robot nodes.
+Main hardware interface launcher.
 
 **Path**: [launch/robot_interface.launch.py](launch/robot_interface.launch.py)
 
-**Description**: Launches all three lifecycle nodes for complete Tita robot integration. Lifecycle handlers exist but are currently commented out.
+**Description**: Brings up the Tita hardware interface. Lifecycle transitions are
+driven by `bot_state_machine`, not by this file.
 
 #### What Gets Launched
 
-1. **robot_read_node**: Topic bridge for sensor data
-2. **robot_write_node**: Command forwarder and service provider
-3. **controller_commands_node**: Joystick command translator
+1. **robot_state_publisher**: publishes the TF tree from the xacro description
+2. **robot_node**: the bridge and command forwarder
 
 #### Launch Arguments
 
-None - Configuration read from workspace [robot_config.yaml](../../../../robot_config.yaml)
+None - Configuration read from workspace [robot_config.yaml](../../robot_config.yaml)
 
 #### Configuration Source
 
+This launch file reads a single key, `tita_namespace`. Every node runs in the
+root namespace.
+
 ```yaml
 robot_configuration:
-  robot_name: "my_tita"            # BotBrain namespace
-  robot_model: "tita"              # Must be "tita"
   tita_namespace: "tita3036731"    # Tita internal namespace (unique per robot)
 ```
 
@@ -201,14 +187,16 @@ robot_configuration:
 ros2 launch tita_pkg robot_interface.launch.py
 
 # Verify nodes are running
-ros2 node list | grep tita
+ros2 node list          # /robot_state_publisher and /robot_node
 
 # Check lifecycle states
-ros2 lifecycle list robot_read_node
-ros2 lifecycle get robot_read_node
+ros2 lifecycle list /robot_node
+ros2 lifecycle get /robot_node
 ```
 
-**Note**: This launch file is automatically included by `bot_bringup` when `robot_model: "tita"` in `robot_config.yaml`.
+> ℹ️ **Note**
+>
+> This launch file is automatically included by `bot_bringup` when `robot_model: "tita"` in `robot_config.yaml`.
 
 ## Configuration Files
 
@@ -218,79 +206,38 @@ Navigation2 parameters tuned specifically for Tita robot kinematics and dynamics
 
 **Path**: [config/nav2_params.yaml](config/nav2_params.yaml)
 
-**Description**: Robot-specific tuning for Nav2 stack including velocity limits, acceleration limits, footprint, and controller parameters optimized for Tita's locomotion.
+**Description**: Robot-specific tuning for Nav2 stack including velocity limits, footprint, and controller parameters optimized for Tita's locomotion.
 
 This file is automatically loaded by `bot_navigation` when Tita is selected.
 
-### camera_config.yaml
+`use_realtime_priority` is `false`: this edition grants no real-time scheduling
+privileges to any container, so Nav2's upstream default would fail at startup.
+The file also carries no `map_saver`, `route_server`, `velocity_smoother` or
+`collision_monitor` blocks -- none of those nodes is launched here. `map_saver`
+in particular now lives in `bot_localization`'s `rtab_manager.launch.py`.
 
-Camera and perception configuration for Tita sensors.
 
-**Path**: [config/camera_config.yaml](config/camera_config.yaml)
+### Camera configuration
 
-**Description**: Configuration for Intel RealSense cameras mounted on the Tita robot. Defines camera types, serial numbers, mounting positions, and TF transforms for single or multi-camera SLAM and perception.
+Tita cameras are identified by **serial number only** — there is no per-package camera config file and no camera model to pick. The `realsense2_camera` driver auto-detects the RealSense model (D435, D455, …) from the connected device.
 
-#### Configuration Structure
+**Serial numbers** live in the workspace-level [`robot_config.yaml`](../../robot_config.yaml), under `camera_serial_number`:
 
 ```yaml
-camera_configuration:
-  front:
-    type: "d435i"                      # Intel RealSense camera model
-    serial_number: ""                  # Unique camera identifier
-    parent_frame: "botbrain_base"      # Parent TF frame (robot base)
-    child_frame: "front_camera_link"   # Camera TF frame name
-    tf:
-      x: 0.08                          # Forward offset (meters)
-      y: 0.0175                        # Lateral offset (meters)
-      z: 0.043                         # Vertical offset (meters)
-      roll: 0                          # Rotation around X-axis (radians)
-      pitch: 0                         # Rotation around Y-axis (radians)
-      yaw: 0                           # Rotation around Z-axis (radians)
-
-  back:
-    type: "d435i"                      # Intel RealSense D435i camera
-    serial_number: ""                  # Unique camera identifier
-    parent_frame: "botbrain_base"      # Parent TF frame (robot base)
-    child_frame: "back_camera_link"    # Camera TF frame name
-    tf:
-      x: -0.08                         # Backward offset (meters)
-      y: -0.0175                       # Lateral offset (meters)
-      z: 0.043                         # Vertical offset (meters)
-      roll: 0                          # No roll rotation
-      pitch: 0                         # No pitch rotation
-      yaw: 3.14159                     # 180 deg rotation (facing backward)
+robot_configuration:
+  camera_serial_number:
+    front: '123456789012'   # front RealSense serial ('' = no front camera)
+    back: '210987654321'    # rear RealSense serial ('' = no rear camera)
 ```
 
-#### Parameter Descriptions
+A camera is launched only if its serial is present: two serials → both cameras, one → that camera only, none → no camera. Keep the serials quoted (`realsense2_camera` rejects integer serials). Find them with `rs-enumerate-devices`.
 
-**Camera Identification**:
-- `type`: Camera model identifier (e.g., "d435i", "d455", "t265")
-  - Used to select appropriate ROS 2 launch parameters
-- `serial_number`: Unique device serial number
-  - Required when multiple cameras of same type are connected
-  - Ensures correct camera is launched with correct configuration
-  - Find with: `rs-enumerate-devices`
+**Camera TFs** (mounting position/orientation) are fixed joints in [`xacro/description.xacro`](xacro/description.xacro), parented to `botbrain_case` and published by `robot_state_publisher`:
 
-**Transform Frames**:
-- `parent_frame`: Reference frame for camera mounting
-  - Typically `"botbrain_base"` or `"base_link"`
-  - Must match frame defined in robot URDF/XACRO
-- `child_frame`: Camera's optical frame name
-  - Convention: `"{position}_camera_link"` (e.g., "front_camera_link")
-  - Published by camera drivers or static transform publishers
-
-**Transform (TF) Parameters**:
-- `x`, `y`, `z`: 3D position offset from parent frame (meters)
-  - **x**: Positive forward, negative backward
-  - **y**: Positive left, negative right (robot's perspective)
-  - **z**: Positive up, negative down
-  - Example: Front camera at `x: 0.08` is 8cm in front of base
-
-- `roll`, `pitch`, `yaw`: Rotation angles in radians
-  - **roll**: Rotation around X-axis (forward axis)
-  - **pitch**: Rotation around Y-axis (lateral axis)
-  - **yaw**: Rotation around Z-axis (vertical axis)
-  - Example: Back camera with `yaw: 3.14159` (pi radians = 180 deg) faces backward
+| Joint | Child link | Origin `xyz` | Origin `rpy` |
+|---|---|---|---|
+| `front_camera_joint` | `front_camera_link` | `0.0758 0.0175 0.035` | `0 0 0` |
+| `back_camera_joint` | `back_camera_link` | `-0.0758 -0.0175 0.035` | `0 0 3.14159` |
 
 ## Robot Description Files
 
@@ -311,13 +258,13 @@ Visual and collision meshes for Tita robot visualization in RViz and collision d
 
 ### TF Broadcasters
 
-The robot_read_node broadcasts transforms based on odometry:
+`robot_node` broadcasts a transform per incoming Tita odometry message:
 
 | Parent Frame | Child Frame | Source | Rate |
 |--------------|-------------|--------|------|
-| `odom` | `base_link` | Tita odometry | 50 Hz |
+| `{prefix}odom` | `{prefix}base_link` | Tita odometry | rate of the Tita's own odometry |
 
-Complete robot kinematic tree is published by `robot_state_publisher` (from `bot_description`) using joint states from this package.
+Complete robot kinematic tree is published by `robot_state_publisher`, launched from this package's `robot_interface.launch.py` using the model in `xacro/`.
 
 ## Integration with BotBrain System
 
@@ -343,17 +290,17 @@ The package implements a bidirectional topic bridge:
 
 **Sensor Data Flow** (Tita → BotBrain):
 ```
-Tita Internal Topic → robot_read_node → BotBrain Topic
-/{tita_namespace}/chassis/odometry → [bridge] → /{robot_name}/odom
-/{tita_namespace}/imu_sensor_broadcaster → [bridge] → /{robot_name}/imu/data
-/{tita_namespace}/perception/camera/point_cloud → [bridge] → /{robot_name}/pointcloud
-/{tita_namespace}/perception/camera/image/raw → [bridge] → /{robot_name}/camera/image
+Tita Internal Topic → robot_node → BotBrain Topic
+/{tita_namespace}/chassis/odometry → [bridge] → /odom
+/{tita_namespace}/imu_sensor_broadcaster → [bridge] → /imu/data
+/{tita_namespace}/perception/camera/point_cloud → [bridge] → /pointcloud
+/{tita_namespace}/perception/camera/image/raw → [bridge] → /camera/image
 ```
 
 **Command Flow** (BotBrain → Tita):
 ```
-BotBrain Topic → robot_write_node → Tita Internal Topic
-/{robot_name}/cmd_vel_out → [bridge] → /{tita_namespace}/command/user/command
+BotBrain Topic → robot_node → Tita Internal Topic
+/cmd_vel_out → [bridge] → /{tita_namespace}/command/user/command
 ```
 
 ### Required Dependencies
@@ -370,7 +317,6 @@ BotBrain Topic → robot_write_node → Tita Internal Topic
 - `std_msgs`
 - `bot_custom_interfaces`
 - `tita_locomotion_interfaces`
-- `joystick_bot`
 - `rcl_interfaces`
 - `tf2_ros`
 
@@ -378,11 +324,10 @@ BotBrain Topic → robot_write_node → Tita Internal Topic
 
 **Publishes to BotBrain System**:
 - Sensor topics → Used by `bot_localization`, `bot_navigation`
-- Joint states → Used by `bot_description` (robot_state_publisher)
+- Joint states → Used by `robot_state_publisher`
 
 **Subscribes from BotBrain System**:
 - `cmd_vel_out` from `bot_bringup` (twist_mux output)
-- `button_state` from `joystick_bot`
 
 ## Usage
 
@@ -401,9 +346,8 @@ ros2 launch tita_pkg robot_interface.launch.py
 ros2 node list
 
 # Expected output:
-# /robot_name/robot_read_node
-# /robot_name/robot_write_node
-# /robot_name/controller_commands_node
+# /robot_state_publisher
+# /robot_node
 ```
 
 ## Directory Structure
@@ -414,13 +358,10 @@ tita_pkg/
 │   └── robot_interface.launch.py     # Main hardware interface launcher
 │
 ├── scripts/
-│   ├── tita_read.py                  # Topic bridge for sensor data
-│   ├── tita_write.py                 # Command forwarder node
-│   └── tita_controller_commands.py   # Controller translator node
+│   └── robot_node.py                 # Bridge + command forwarder (lifecycle node)
 │
 ├── config/
-│   ├── nav2_params.yaml              # Navigation parameters for Tita
-│   └── camera_config.yaml            # Camera/perception configuration
+│   └── nav2_params.yaml              # Navigation parameters for Tita
 │
 ├── xacro/
 │   └── [XACRO files]                 # Robot description files
@@ -429,10 +370,7 @@ tita_pkg/
 │   └── [mesh files]                  # 3D visualization meshes
 │
 ├── maps/
-│   └── [map files]                   # Pre-built maps for Tita
-│
-├── tita_pkg/
-│   └── tools/                        # Utility modules
+│   └── [map files]                   # RTAB-Map databases + their .pgm/.yaml pairs
 │
 ├── tita_setup.bash                   # Environment setup script
 ├── CMakeLists.txt                    # Build configuration
@@ -442,8 +380,8 @@ tita_pkg/
 
 ---
 
-<p align="center">Made with ❤️ in Brazil</p>
+<p align="center">Made with 💜 in Brazil</p>
 
 <p align="right">
-  <img src="https://cdn.prod.website-files.com/672ed723fbdc1589fa127239/67522c0342667cac3a16a994_Bot%20icon%20(1).png" alt="Bot icon" width="110">
+  <img src="../../../docs/images/brand/icon.png" width="110">
 </p>

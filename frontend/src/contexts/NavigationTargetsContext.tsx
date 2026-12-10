@@ -1,15 +1,15 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, ReactNode, useCallback, useMemo } from 'react';
-import { useActiveMission } from './ActiveMissionContext';
+import { useActiveWaypoint } from './ActiveWaypointContext';
 
 export interface NavigationTarget {
   id: string;
   x: number;
   y: number;
   theta: number;
-  type: 'mission' | 'single_goal';
-  index?: number;        // For mission waypoints (0-based)
+  type: 'waypoint_route' | 'single_goal';
+  index?: number;        // For route waypoints (0-based)
   isCurrent: boolean;    // Is this the current active target?
   isReached: boolean;    // Has this target been reached?
 }
@@ -40,36 +40,36 @@ const defaultValue: NavigationTargetsContextType = {
 };
 
 export function NavigationTargetsProvider({ children }: { children: ReactNode }) {
-  // Get mission waypoints from ActiveMissionContext
+  // Get route waypoints from ActiveWaypointContext
   const {
-    missionWaypoints,
+    routeWaypoints,
     currentWaypointIndex,
-    isMissionActive,
-  } = useActiveMission();
+    isRouteActive,
+  } = useActiveWaypoint();
 
   // Track single "Go To" goals
   const [singleGoal, setSingleGoal] = useState<SingleGoal | null>(null);
 
-  // Clear single goal when a mission becomes active
+  // Clear single goal when a route becomes active
   useEffect(() => {
-    if (isMissionActive) {
+    if (isRouteActive) {
       setSingleGoal(null);
     }
-  }, [isMissionActive]);
+  }, [isRouteActive]);
 
   // Compute unified targets list
   const targets = useMemo<NavigationTarget[]>(() => {
     const result: NavigationTarget[] = [];
 
-    // Add mission waypoints if mission is active
-    if (isMissionActive && missionWaypoints.length > 0) {
-      missionWaypoints.forEach((wp, index) => {
+    // Add route waypoints if route is active
+    if (isRouteActive && routeWaypoints.length > 0) {
+      routeWaypoints.forEach((wp, index) => {
         result.push({
           id: wp.id,
           x: wp.x,
           y: wp.y,
           theta: wp.theta,
-          type: 'mission',
+          type: 'waypoint_route',
           index,
           isCurrent: index === currentWaypointIndex,
           isReached: index < currentWaypointIndex,
@@ -77,8 +77,8 @@ export function NavigationTargetsProvider({ children }: { children: ReactNode })
       });
     }
 
-    // Add single goal if set and no active mission
-    if (singleGoal && !isMissionActive) {
+    // Add single goal if set and no active route
+    if (singleGoal && !isRouteActive) {
       result.push({
         id: 'single-goal',
         x: singleGoal.x,
@@ -91,7 +91,7 @@ export function NavigationTargetsProvider({ children }: { children: ReactNode })
     }
 
     return result;
-  }, [missionWaypoints, currentWaypointIndex, isMissionActive, singleGoal]);
+  }, [routeWaypoints, currentWaypointIndex, isRouteActive, singleGoal]);
 
   // Get the current target (the one being navigated to)
   const currentTarget = useMemo<NavigationTarget | null>(() => {
@@ -99,7 +99,7 @@ export function NavigationTargetsProvider({ children }: { children: ReactNode })
   }, [targets]);
 
   // Determine if navigation is active
-  const isNavigating = isMissionActive || singleGoal !== null;
+  const isNavigating = isRouteActive || singleGoal !== null;
 
   // Memoize the setSingleGoal callback
   const setSingleGoalCallback = useCallback((goal: SingleGoal | null) => {

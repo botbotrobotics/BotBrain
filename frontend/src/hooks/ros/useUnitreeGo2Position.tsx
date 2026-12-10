@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRobotConnection } from '@/contexts/RobotConnectionContext';
+import { CustomRobotStatusResponse } from '@/interfaces/ros/CustomRobotStatusResponse';
 import * as ROSLIB from 'roslib';
 
 export interface RobotPose {
@@ -12,178 +13,143 @@ export interface RobotPose {
   timestamp?: number;
 }
 
+export interface Go2SportState {
+  /**
+   * Robot mode from `/robot_status`. `0` means unknown (normal right after
+   * boot, before the first DDS packet).
+   */
+  mode: number;
+  /** Body height, from the `/odom` pose z component. */
+  bodyHeight: number;
+  speed: number;
+  timestamp: number;
+}
+
+export interface UseUnitreeGo2PositionResult {
+  pose: RobotPose | null;
+  sportState: Go2SportState | null;
+}
+
 interface UseUnitreeGo2PositionOptions {
   enabled?: boolean;
 }
 
-export default function useUnitreeGo2Position(options?: UseUnitreeGo2PositionOptions) {
+/**
+ * Robot pose from `/odom` and mode from `/robot_status`.
+ *
+ * Previously this probed `/sportmodestate` and its namespaced variants; both
+ * values now come from topics that every supported robot publishes.
+ */
+export default function useUnitreeGo2Position(
+  options?: UseUnitreeGo2PositionOptions
+): UseUnitreeGo2PositionResult {
   const { enabled = true } = options || {};
   const { connection } = useRobotConnection();
 
   const [pose, setPose] = useState<RobotPose | null>(null);
+  const [sportState, setSportState] = useState<Go2SportState | null>(null);
 
   useEffect(() => {
     if (!connection.ros || !connection.online || !enabled) return;
 
-    // List available topics to help debug (only once)
-    const listTopics = () => {
-      try {
-        const topicsClient = new ROSLIB.Service({
-          ros: connection.ros!,
-          name: '/rosapi/topics',
-          serviceType: 'rosapi/Topics'
-        });
-
-        topicsClient.callService({}, (result: any) => {
-          if (result && result.topics) {
-            console.log('Available ROS topics:', result.topics);
-            const unitreeTopics = result.topics.filter((topic: string) => 
-              topic.toLowerCase().includes('sport') || 
-              topic.toLowerCase().includes('odom') ||
-              topic.toLowerCase().includes('state') ||
-              topic.toLowerCase().includes('unitree') ||
-              topic.toLowerCase().includes('go2')
-            );
-            console.log('Unitree-related topics:', unitreeTopics);
-          }
-        }, (error: any) => {
-          // Silently fail if rosapi is not available
-          console.debug('rosapi service not available');
-        });
-      } catch (err) {
-        // Silently fail
-        console.debug('Could not create rosapi service client');
-      }
-    };
-
-    // Only list topics once after a short delay
-    const timeoutId = setTimeout(listTopics, 1000);
-
-    // Try multiple possible topic names for Unitree Go2
-    const topics = [
-      { name: '/sportmodestate', type: 'unitree_go/msg/SportModeState' },
-      { name: '/rt/sportmodestate', type: 'unitree_go/msg/SportModeState' },
-      { name: '/api/sport/state', type: 'unitree_api/msg/SportModeState' },
-      // Additional possible topics based on different SDKs
-      { name: '/go2/sportmodestate', type: 'unitree_go/msg/SportModeState' },
-      { name: '/unitree/sportmodestate', type: 'unitree_go/msg/SportModeState' }
-    ];
-
     const subscriptions: ROSLIB.Topic<unknown>[] = [];
-    let activeTopicName: string | null = null;
 
-    topics.forEach(({ name, type }) => {
-      try {
-        // Try with empty message type first to allow auto-detection
-        const topic = new ROSLIB.Topic({
-          ros: connection.ros!,
-          name: name,
-          messageType: type
-        });
-
-        const handleMessage = (message: any) => {
-          // If we already have an active topic and this isn't it, ignore
-          if (activeTopicName && activeTopicName !== name) return;
-          
-          try {
-            // Extract position from SportModeState
-            let x = 0, y = 0, z = 0, theta = 0;
-            
-            if (message.position && Array.isArray(message.position)) {
-              // Position is float32[3] array
-              x = message.position[0] || 0;
-              y = message.position[1] || 0;
-              z = message.position[2] || 0;
-            }
-            
-            // Try to get yaw from IMU state if available
-            if (message.imu_state && message.imu_state.rpy) {
-              // rpy[2] is yaw
-              theta = message.imu_state.rpy[2] || 0;
-            } else if (message.yaw) {
-              theta = message.yaw;
-            }
-
-            setPose({ x, y, z, theta, timestamp: Date.now() });
-            
-            // Set this as the active topic if it's the first one
-            if (!activeTopicName) {
-              activeTopicName = name;
-              console.log(`Using topic ${name} for robot position`);
-              
-              // Unsubscribe from other topics
-              subscriptions.forEach((sub) => {
-                if (sub !== topic) {
-                  try {
-                    sub.unsubscribe();
-                  } catch (e) {
-                    // Ignore unsubscribe errors
-                  }
-                }
-              });
-            }
-          } catch (err) {
-            // Silently fail for this topic and let others try
-          }
-        };
-
-        topic.subscribe(handleMessage);
-        subscriptions.push(topic);
-      } catch (err) {
-        // Failed to create topic, skip this one
-      }
-    });
-
-    // Also try standard odometry topics as fallback
+    // Pose (and planar speed) from /odom.
     try {
       const odomTopic = new ROSLIB.Topic({
-        ros: connection.ros!,
+        ros: connection.ros,
         name: '/odom',
-        messageType: 'nav_msgs/Odometry'
+        messageType: 'nav_msgs/Odometry',
       });
 
       odomTopic.subscribe((message: any) => {
-        // If we already have an active topic and this isn't /odom, ignore
-        if (activeTopicName && activeTopicName !== '/odom') return;
-        
         try {
-          const position = message.pose.pose.position;
-          const orientation = message.pose.pose.orientation;
-          
-          // Convert quaternion to yaw
+          const position = message?.pose?.pose?.position;
+          const orientation = message?.pose?.pose?.orientation;
+          if (!position || !orientation) return;
+
           const theta = Math.atan2(
             2 * (orientation.w * orientation.z + orientation.x * orientation.y),
             1 - 2 * (orientation.y * orientation.y + orientation.z * orientation.z)
           );
 
           setPose({
-            x: position.x,
-            y: position.y,
-            z: position.z,
+            x: position.x || 0,
+            y: position.y || 0,
+            z: position.z || 0,
             theta,
-            timestamp: Date.now()
+            timestamp: Date.now(),
           });
-          
-          // Set this as the active topic if it's the first one
-          if (!activeTopicName) {
-            activeTopicName = '/odom';
-            console.log('Using topic /odom for robot position');
-          }
-        } catch (err) {
-          // Silently fail
+
+          // Body height and planar speed both come from this message.
+          const bodyHeight = position.z || 0;
+          const linear = message?.twist?.twist?.linear;
+          const speed = linear
+            ? Math.hypot(linear.x || 0, linear.y || 0)
+            : null;
+
+          setSportState((prev) => {
+            const nextSpeed = speed ?? prev?.speed ?? 0;
+            if (prev && prev.bodyHeight === bodyHeight && prev.speed === nextSpeed) {
+              return prev;
+            }
+            return {
+              mode: prev?.mode ?? 0,
+              bodyHeight,
+              speed: nextSpeed,
+              timestamp: Date.now(),
+            };
+          });
+        } catch {
+          // ignore bad frame
         }
       });
 
       subscriptions.push(odomTopic);
-    } catch (err) {
-      // Failed to create odometry topic
+    } catch {
+      // topic creation failed, skip
+    }
+
+    // Mode from /robot_status.
+    try {
+      const statusTopic = new ROSLIB.Topic({
+        ros: connection.ros,
+        name: '/robot_status',
+        messageType: 'bot_custom_interfaces/msg/RobotStatus',
+      });
+
+      statusTopic.subscribe((message: unknown) => {
+        const mode = (message as CustomRobotStatusResponse)?.mode;
+        if (typeof mode !== 'number') return;
+
+        // 10 Hz topic — skip the update when the mode has not changed so
+        // consumers do not re-render on every packet.
+        setSportState((prev) => {
+          if (prev && prev.mode === mode) return prev;
+          return {
+            mode,
+            bodyHeight: prev?.bodyHeight ?? 0,
+            speed: prev?.speed ?? 0,
+            timestamp: Date.now(),
+          };
+        });
+      });
+
+      subscriptions.push(statusTopic);
+    } catch {
+      // topic creation failed, skip
     }
 
     return () => {
-      clearTimeout(timeoutId);
-      subscriptions.forEach(topic => topic.unsubscribe());
+      subscriptions.forEach((topic) => {
+        try {
+          topic.unsubscribe();
+        } catch {
+          // ignore
+        }
+      });
     };
   }, [connection.ros, connection.online, enabled]);
 
-  return pose;
+  return { pose, sportState };
 }

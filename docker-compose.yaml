@@ -35,16 +35,11 @@ services:
           go2_pkg \
           tita_pkg \
           bot_bringup \
-          bot_description \
           bot_custom_interfaces \
-          joystick_bot \
           bot_localization \
           bot_navigation \
-          bot_localization_interfaces \
           bot_state_machine \
           bot_jetson_stats \
-          bot_jetson_stats_interfaces \
-          bot_rosa \
           g1_pkg \
           go2w_pkg"]
 
@@ -58,6 +53,12 @@ services:
     extends: base
     container_name: bringup
     command: ["bash", "-lc", "source install/setup.bash && ros2 launch bot_bringup bringup.launch.py"]
+    restart: always
+
+  rosbridge:
+    extends: base
+    container_name: rosbridge
+    command: ["bash", "-lc", "source install/setup.bash && ros2 launch bot_bringup rosbridge.launch.py"]
     restart: always
 
   localization:
@@ -78,12 +79,6 @@ services:
     command: ["bash", "-lc", "source install/setup.bash && ros2 launch bot_jetson_stats stats.launch.py"]
     restart: always
     
-  rosa:
-    extends: base
-    container_name: rosa
-    command: ["bash", "-lc", "source install/setup.bash && ros2 launch bot_rosa rosa.launch.py"]
-    restart: always
-
   yolo_base:
     image: botbotrobotics/botbrain:yolo
     stdin_open: true
@@ -104,6 +99,8 @@ services:
       YOLO_CONFIG_DIR: /root/.cache/ultralytics
       RMW_IMPLEMENTATION: rmw_cyclonedds_cpp
       CYCLONEDDS_URI: "file:///botbrain_ws/cyclonedds_config.xml"
+      SUPABASE_KEY: ${SUPABASE_KEY:-}
+      SUPABASE_URL: ${SUPABASE_URL:-}
     volumes:
       - ./botbrain_ws/:/botbrain_ws
       - /dev:/dev
@@ -113,6 +110,9 @@ services:
   builder_yolo:
     extends: yolo_base
     container_name: builder_yolo
+    depends_on:
+      builder_base:
+        condition: service_completed_successfully
     command: ["bash", "-lc", "colcon build --packages-select \
           bot_yolo"]
 
@@ -140,13 +140,13 @@ services:
     extends: web_server
     container_name: web_server_builder
     network_mode: host
-    command: sh -c "npm ci && npm run build:oss"
+    command: sh -c "npm ci && npm run build"
 
   web_server_dev:
     extends: web_server
     container_name: web_server_dev
     network_mode: host
-    command: sh -c "npm install && npm run dev:oss"
+    command: sh -c "npm install && npm run dev"
     stdin_open: true
     tty: true
 

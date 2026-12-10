@@ -1,0 +1,9 @@
+[Unit]
+Description=BotBrain clock guard: save the current time
+Requisite=clock_guard.service
+After=clock_guard.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=BOTBRAIN_WORKSPACE_PATH/utils/clock_guard.sh save

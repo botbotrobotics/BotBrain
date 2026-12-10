@@ -1129,4 +1129,126 @@ Stephen Brawner (brawner@gmail.com)
     <axis
       xyz="0 0 0" />
   </joint>
+  <!-- ===================================================================
+       BotBrain payload, ported from go2_pkg xacro/robot.xacro.
+       The xacro parents these to base_link, which is this URDF's "base".
+       Mesh paths are relative (this URDF uses no package:// prefix) and
+       the OBJ meshes are in centimetres, hence scale 0.01.
+       =================================================================== -->
+  <joint
+    name="interface_joint"
+    type="fixed">
+    <origin
+      xyz="0.06707 0 0.1320"
+      rpy="0 0 0" />
+    <parent
+      link="base" />
+    <child
+      link="interface_link" />
+  </joint>
+  <link
+    name="interface_link">
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="meshes/go2_interface.obj"
+          scale="0.01 0.01 0.01" />
+      </geometry>
+    </visual>
+  </link>
+  <joint
+    name="botbrain_joint"
+    type="fixed">
+    <origin
+      xyz="0 0 0"
+      rpy="0 0 0" />
+    <parent
+      link="interface_link" />
+    <child
+      link="botbrain_link" />
+  </joint>
+  <link
+    name="botbrain_link">
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="meshes/botbrain.obj"
+          scale="0.01 0.01 0.01" />
+      </geometry>
+    </visual>
+  </link>
+  <!-- Camera mount frames (no visual geometry) -->
+  <joint
+    name="front_camera_joint"
+    type="fixed">
+    <origin
+      xyz="0.0758 0.0175 0.035"
+      rpy="0 0 0" />
+    <parent
+      link="botbrain_link" />
+    <child
+      link="front_camera_link" />
+  </joint>
+  <link
+    name="front_camera_link" />
+  <joint
+    name="back_camera_joint"
+    type="fixed">
+    <origin
+      xyz="-0.0758 -0.0175 0.035"
+      rpy="0 0 3.14159" />
+    <parent
+      link="botbrain_link" />
+    <child
+      link="back_camera_link" />
+  </joint>
+  <link
+    name="back_camera_link" />
+  <!-- Unitree L2 lidar frames (no visual geometry) -->
+  <joint
+    name="unilidar_base_joint"
+    type="fixed">
+    <origin
+      xyz="0.081695 0.0 0.056590"
+      rpy="0.0 0.523599 0.0" />
+    <parent
+      link="interface_link" />
+    <child
+      link="unilidar_base" />
+  </joint>
+  <link
+    name="unilidar_base" />
+  <joint
+    name="unilidar_imu_joint"
+    type="fixed">
+    <origin
+      xyz="0.0 0.0 0.0"
+      rpy="0.0 0.0 1.9634954" />
+    <parent
+      link="unilidar_base" />
+    <child
+      link="unilidar_imu" />
+  </joint>
+  <link
+    name="unilidar_imu" />
+  <!-- IMU -> lidar optical center offset (from the Unitree L2 manual) -->
+  <joint
+    name="unilidar_lidar_joint"
+    type="fixed">
+    <origin
+      xyz="0.007698 0.014655 -0.00667"
+      rpy="0 0 0" />
+    <parent
+      link="unilidar_imu" />
+    <child
+      link="unilidar_lidar" />
+  </joint>
+  <link
+    name="unilidar_lidar" />
 </robot>

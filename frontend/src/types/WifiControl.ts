@@ -6,13 +6,6 @@ export enum WifiAuthType {
   WPA2_ENTERPRISE = 'wpa2-enterprise'
 }
 
-export enum NetworkMode {
-  WIFI = 'wifi',
-  FOURGE = '4g',
-  HOTSPOT = 'hotspot',
-  OFFLINE = 'offline'
-}
-
 export interface WifiNetwork {
   ssid: string;
   signal: number; // Signal strength in dBm
@@ -62,7 +55,7 @@ export interface SetBoolResponse {
   message: string;
 }
 
-// Trigger service (for saved_networks, check_4g, update_network_status)
+// Trigger service (for saved_networks, update_network_status)
 export interface TriggerRequest {}
 
 export interface TriggerResponse {
@@ -76,26 +69,6 @@ export interface WifiWatchdogParams {
   check_interval: number; // seconds
   wifi_ssid?: string;
   wifi_pass?: string;
-}
-
-// UI State types
-export interface WifiConnectionState {
-  isConnected: boolean;
-  currentNetwork?: string;
-  signal?: number;
-  ipAddress?: string;
-  mode: NetworkMode;
-}
-
-export interface WifiControlState {
-  isScanning: boolean;
-  isConnecting: boolean;
-  availableNetworks: WifiNetwork[];
-  savedNetworks: string[];
-  connectionState: WifiConnectionState;
-  radioEnabled: boolean;
-  fourGStatus?: string;
-  watchdogParams?: WifiWatchdogParams;
 }
 
 // Helper function to parse signal strength to bars

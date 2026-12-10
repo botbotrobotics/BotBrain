@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import * as ROSLIB from 'roslib';
 import { Database } from '@/types/database.types';
 import { useRobotConnection } from '@/contexts/RobotConnectionContext';
+import { buildRosUrl } from '@/utils/ros/create-ros';
 
 type Robot = Database['public']['Tables']['robots']['Row'];
 
@@ -24,34 +25,7 @@ const DEFAULT_CHECK_INTERVAL = 30000;
 const DEFAULT_TIMEOUT = 2000;
 
 const createTestConnection = (address: string): ROSLIB.Ros => {
-  let cleanAddress = address.startsWith('@') ? address.substring(1) : address;
-  let url = cleanAddress;
-
-  if (!url.startsWith('ws://') && !url.startsWith('wss://') && !url.startsWith('http://') && !url.startsWith('https://')) {
-    url = `ws://${url}:9090`;
-  } else if (url.startsWith('http://')) {
-    url = url.replace('http://', 'ws://');
-    if (!url.includes(':')) {
-      url = `${url}:9090`;
-    }
-  } else if (url.startsWith('https://')) {
-    url = url.replace('https://', 'wss://');
-    if (!url.includes(':')) {
-      url = `${url}:9090`;
-    }
-  } else if ((url.startsWith('ws://') && !url.includes(':', 5)) ||
-           (url.startsWith('wss://') && !url.includes(':', 6))) {
-    url = `${url}:9090`;
-  }
-
-  const options: any = {
-    url,
-    transportLibrary: 'websocket',
-    groovyCompatibility: false,
-    encoding: 'cbor',
-  };
-
-  return new ROSLIB.Ros(options);
+  return new ROSLIB.Ros({ url: buildRosUrl(address) });
 };
 
 async function checkSingleRobot(

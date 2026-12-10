@@ -2,16 +2,15 @@ import { RobotProfile } from '../types';
 
 export const Go2R1Profile: RobotProfile = {
   id: 'go2-r1',
-  name: 'Go2-R1',
+  name: 'Go2',
   manufacturer: 'Unitree',
-  model: 'Go2 R1',
+  model: 'Go2',
   description: 'Unitree Go2 quadruped robot with advanced mobility and perception capabilities',
   imageUrl: '/images/robots/go2-r1.png',
   urdfPath: '/models/go2/go2.urdf',
   
   capabilities: {
     hasCamera: true,
-    hasThermalCamera: true,
     hasLidar: true,
     hasArm: false,
     hasGripper: false,
@@ -23,7 +22,7 @@ export const Go2R1Profile: RobotProfile = {
     maxLinearVelocity: 3.5, // m/s
     maxAngularVelocity: 2.0, // rad/s
     batteryCapacity: 8000, // mAh
-    supportedModes: ['walk', 'stand', 'sport', 'balance', 'dance'],
+    supportedModes: ['walk', 'stand', 'sport', 'balance'],
   },
   
   dimensions: {
@@ -47,11 +46,15 @@ export const Go2R1Profile: RobotProfile = {
     camera: 'compressed_camera',
     sportModeState: 'lf/sportmodestate',
     robotStatus: 'robot_status',
-    thermal: 'viz/camcam/thermal/compressed_image',
-    rgb: 'viz/camcam/rgb/compressed_image',
     goalPose: 'goal_pose',
     cancelGoal: 'cancel_goal',
     diagnostics: 'diagnostic_stats',
+    backCamera: 'compressed_back_camera',
+    rgbdFront: 'rgbd_image/compressed0',
+    rgbdBack: 'rgbd_image/compressed1',
+    gasSensor: 'gas_sensor',
+    envSensor: 'env_sensor',
+    motorTemp: 'motor_temp',
   },
   
   services: {
@@ -62,7 +65,7 @@ export const Go2R1Profile: RobotProfile = {
     pose: 'pose',
     mode: 'mode',
     talk: 'talk',
-    delivery: 'delivery_control',
+    isPathValid: 'is_path_valid',
   },
   
   defaultSettings: {
@@ -81,13 +84,6 @@ export const Go2R1Profile: RobotProfile = {
       request: { pose: 'stand' },
     },
     {
-      id: 'sit',
-      name: 'Sit',
-      icon: 'ArrowDown',
-      service: 'pose',
-      request: { pose: 'sit' },
-    },
-    {
       id: 'balance',
       name: 'Balance Mode',
       icon: 'Activity',
@@ -102,4 +98,9 @@ export const Go2R1Profile: RobotProfile = {
       request: { mode: 'sport' },
     },
   ],
+
+  // The BotBrain payload is too large/heavy for these sport modes to run
+  // safely on the Go2. riseSit stays available as the recovery path if the
+  // robot is already sitting (e.g. commanded from the Unitree app).
+  hiddenActions: ['dance', 'hello', 'sit', 'stretch'],
 };

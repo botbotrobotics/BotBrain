@@ -15,28 +15,19 @@ def generate_launch_description():
         config = yaml.safe_load(f)['robot_configuration']
     
     robot_model = config['robot_model']
-    robot_name = config['robot_name']
-    prefix = robot_name + '/' if robot_name != '' else ''
 
-    params_file = os.path.join(get_package_share_directory(f'{robot_model}_pkg'),
-                                         'config', 'nav2_params.yaml')
+    params_file = os.path.join(get_package_share_directory(f'{robot_model}_pkg'), 'config', 'nav2_params.yaml')
 
-    camera_cfg_file = os.path.join(get_package_share_directory(f'{robot_model}_pkg'),
-                                   'config', 'camera_config.yaml')
-    with open(camera_cfg_file, 'r') as f:
-        _cam = yaml.safe_load(f)['camera_configuration']
-    has_back_camera = bool((_cam.get('back') or {}).get('type', ''))
+    # Back camera presence comes from robot_config.yaml (single source of truth).
+    _cam_serials = config.get('camera_serial_number', {}) or {}
+    has_back_camera = bool(str(_cam_serials.get('back', '') or ''))
     back_layer_token = '"obstacle_layer_back", ' if has_back_camera else ''
-
-    params_file = ReplaceString(
-        source_file=params_file,
-        replacements={'<prefix>': prefix})
 
     params_file = ReplaceString(
         source_file=params_file,
         replacements={'<back_obstacle_layer>': back_layer_token})
 
-    use_sim_time = True
+    use_sim_time = False
     autostart = True
     use_respawn = False
     log_level = "info"
@@ -75,7 +66,6 @@ def generate_launch_description():
         package="nav2_controller",
         executable="controller_server",
         name="controller_server",
-        namespace=robot_name,
         output="screen",
         respawn=use_respawn,
         respawn_delay=2.0,
@@ -88,7 +78,6 @@ def generate_launch_description():
         package="nav2_smoother",
         executable="smoother_server",
         name="smoother_server",
-        namespace=robot_name,
         output="screen",
         respawn=use_respawn,
         respawn_delay=2.0,
@@ -101,7 +90,6 @@ def generate_launch_description():
         package="nav2_planner",
         executable="planner_server",
         name="planner_server",
-        namespace=robot_name,
         output="screen",
         respawn=use_respawn,
         respawn_delay=2.0,
@@ -114,20 +102,18 @@ def generate_launch_description():
         package="nav2_behaviors",
         executable="behavior_server",
         name="behavior_server",
-        namespace=robot_name,
         output="screen",
         respawn=use_respawn,
         respawn_delay=2.0,
         parameters=[configured_params],
         arguments=["--ros-args", "--log-level", log_level],
-        remappings=remappings,
+        remappings=remappings + [("cmd_vel", "cmd_vel_nav")],
     )
 
     bt_navigator = Node(
         package="nav2_bt_navigator",
         executable="bt_navigator",
         name="bt_navigator",
-        namespace=robot_name,
         output="screen",
         respawn=use_respawn,
         respawn_delay=2.0,
@@ -140,7 +126,6 @@ def generate_launch_description():
         package="nav2_waypoint_follower",
         executable="waypoint_follower",
         name="waypoint_follower",
-        namespace=robot_name,
         output="screen",
         respawn=use_respawn,
         respawn_delay=2.0,
@@ -153,7 +138,6 @@ def generate_launch_description():
         package="nav2_velocity_smoother",
         executable="velocity_smoother",
         name="velocity_smoother",
-        namespace=robot_name,
         output="screen",
         respawn=use_respawn,
         respawn_delay=2.0,
@@ -166,7 +150,6 @@ def generate_launch_description():
         package="nav2_lifecycle_manager",
         executable="lifecycle_manager",
         name="lifecycle_manager_navigation",
-        namespace=robot_name,
         output="screen",
         arguments=["--ros-args", "--log-level", log_level],
         parameters=[{"use_sim_time": use_sim_time}, {"autostart": autostart}, {"node_names": lifecycle_nodes}],

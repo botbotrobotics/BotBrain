@@ -1,0 +1,6 @@
+# Contains generated secrets - never commit
+.env
+
+# Runtime data
+volumes/db/data/
+volumes/storage/

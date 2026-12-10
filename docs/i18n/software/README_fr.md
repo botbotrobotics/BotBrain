@@ -1,26 +1,26 @@
 <!-- LOGO -->
 <p align="center">
   <a href="https://botbot.bot" target="_blank">
-    <img src="https://cdn.prod.website-files.com/672ed723fbdc1589fa127239/672ed83e9ab7d55f18a3c43f_BotBot%20Purple%20Logo%20(2)-p-500.png" alt="BotBot" width="180">
+    <img src="../../images/brand/botbrain_logo.png" alt="BotBot" width="250">
   </a>
 </p>
 
 <p align="center">
-  Un Cerveau, n'importe quel Robot.
+  Un cerveau, n'importe quel robot.
 </p>
 
 <p align="center">
   <a href="https://botbot.bot"><img src="https://img.shields.io/badge/-Website-000?logo=vercel&logoColor=white" alt="Site Web"></a>
   <a href="https://www.linkedin.com/company/botbotrobotics"><img src="https://img.shields.io/badge/-LinkedIn-0A66C2?logo=linkedin&logoColor=white" alt="LinkedIn"></a>
   <a href="https://www.youtube.com/@botbotrobotics"><img src="https://img.shields.io/badge/-YouTube-FF0000?logo=youtube&logoColor=white" alt="YouTube"></a>
-  <a href="https://huggingface.co/botbot-ai"><img src="https://img.shields.io/badge/-Hugging%20Face-FFD54F?logo=huggingface&logoColor=black" alt="Hugging Face"></a>
 </p>
 
-<h1 align="center">BotBrain ROS2 Workspace</h1>
+<h1 align="center">Workspace ROS2 BotBrain</h1>
 
 <p align="center">
   <img src="https://img.shields.io/badge/ROS2-Humble-blue?logo=ros" alt="ROS 2 Humble">
-  <img src="https://img.shields.io/badge/License-MIT-purple" alt="Licence: MIT">
+  <img src="https://img.shields.io/badge/Software-AGPL--3.0-blue" alt="AGPL-3.0">
+  <img src="https://img.shields.io/badge/Hardware-CERN--OHL--S--2.0-orange" alt="CERN-OHL-S-2.0">
   <img src="https://img.shields.io/badge/Platform-Ubuntu_22.04-orange" alt="Ubuntu 22.04">
 </p>
 
@@ -28,155 +28,155 @@
   <a href="../../../botbrain_ws/README.md"><img src="https://img.shields.io/badge/🇺🇸_English-blue" alt="English"></a>
   <a href="README_pt.md"><img src="https://img.shields.io/badge/🇧🇷_Português-blue" alt="Português"></a>
   <a href="README_fr.md"><img src="https://img.shields.io/badge/🇫🇷_Français-green" alt="Français"></a>
-  <a href="README_zh-CN.md"><img src="https://img.shields.io/badge/🇨🇳_中文-blue" alt="中文"></a>
+  <a href="README_zh.md"><img src="https://img.shields.io/badge/🇨🇳_中文-blue" alt="中文"></a>
   <a href="README_es.md"><img src="https://img.shields.io/badge/🇪🇸_Español-blue" alt="Español"></a>
 </p>
 
-> **Note :** La version anglaise est la documentation officielle et la plus à jour. Cette traduction peut ne pas refléter les dernières modifications.
+## Vue d'ensemble
 
-## Vue d'Ensemble
+Le **BotBrain Workspace** est un framework ROS2 modulaire et open source pour le contrôle autonome, la navigation et la localisation de robots. Conçu avec une architecture agnostique au robot, il permet le développement et le déploiement rapides d'applications robotiques avancées sur plusieurs plateformes.
 
-Le **BotBrain Workspace** est un framework ROS2 modulaire et open source pour le contrôle autonome de robots, la navigation et la localisation. Conçu avec une architecture agnostique aux robots, il permet le développement et le déploiement rapides d'applications robotiques avancées sur plusieurs plateformes de robots.
-
-**Caractéristiques Principales :**
-- 🤖 **Support Multi-Robot** : Base de code unique pour Go2, Tita, G1 et robots personnalisés
-- 🗺️ **SLAM Visuel** : Localisation basée sur RTABMap avec support double caméra
-- 🎮 **Modes de Contrôle Multiples** : Joystick, interface web et navigation autonome
-- 👁️ **Vision IA** : Détection d'objets YOLOv8/v11
-- 🐳 **Prêt pour Docker** : Déploiement conteneurisé avec accélération GPU
-- 🔄 **Gestion du Cycle de Vie** : Orchestration robuste des nœuds et récupération des pannes
+**Caractéristiques principales :**
+- 🤖 **Support multi-robot** : base de code unique pour Go2, Go2-W, G1, Tita et robots personnalisés
+- 🗺️ **SLAM visuel et par LiDAR** : localisation basée sur RTABMap avec support double caméra, ou par LiDAR sur le G1
+- 🎮 **Modes de contrôle multiples** : interface web et navigation autonome
+- 👁️ **Vision IA** : détection d'objets YOLO26
+- 🐳 **Prêt pour Docker** : déploiement conteneurisé avec accélération GPU
+- 🔄 **Gestion du cycle de vie** : orchestration robuste des nœuds et récupération des pannes
 
 
-## Table des Matières
+## Table des matières
 
-- [Prérequis Matériels](#prérequis-matériels)
-- [Démarrage Rapide](#démarrage-rapide)
-- [Structure du Dépôt](#structure-du-dépôt)
-- [Création d'un Package Robot Personnalisé](#création-dun-package-robot-personnalisé)
-- [Vue d'Ensemble des Packages](#vue-densemble-des-packages)
+- [Prérequis matériels](#prérequis-matériels)
+- [Démarrage rapide](#démarrage-rapide)
+- [Structure du dépôt](#structure-du-dépôt)
+- [Création d'un package robot personnalisé](#création-dun-package-robot-personnalisé)
+- [Vue d'ensemble des packages](#vue-densemble-des-packages)
 - [Services Docker](#services-docker)
 - [Configuration](#configuration)
 
-## Prérequis Matériels
+## Prérequis matériels
 
-### Plateformes Robot Supportées
+### Plateformes robot supportées
 - **Unitree Go2**
+- **Unitree Go2-W**
 - **Unitree G1**
 - **Tita**
-- **Robots Personnalisés** - Suivez le [Guide de Package Robot Personnalisé](#création-dun-package-robot-personnalisé)
+- **Robots personnalisés** - Suivez le [Guide de package robot personnalisé](#création-dun-package-robot-personnalisé)
 
-### Matériel Requis
-- **Plateforme Robot** : Un des robots supportés ci-dessus
-- **Ordinateur Embarqué** :
+### Matériel requis
+- **Plateforme robot** : un des robots supportés ci-dessus
+- **Ordinateur embarqué** :
   - Nvidia Jetson Orin Series ou plus récent
 - **Capteurs** :
-  - Caméras Intel RealSense (pour SLAM visuel)
-  - LiDAR (pour SLAM basé sur LiDAR)
+  - Caméras Intel RealSense (pour le SLAM visuel)
+  - LiDAR (pour le SLAM basé sur LiDAR)
 - **Réseau** :
   - Connexion Ethernet au robot
-  - Adaptateur Wi-Fi (pour contrôle à distance)
+  - Adaptateur Wi-Fi (pour le contrôle à distance)
 
-### Matériel Optionnel
-- **Manette de Jeu** : Pour la téléopération
-
-## Démarrage Rapide
+## Démarrage rapide
 
 ### Lancement avec Docker Compose
 
-Pour le déploiement conteneurisé :
+Pour le déploiement conteneurisé, lancez ces commandes depuis la **racine du dépôt** (c'est là que se trouve
+`docker-compose.yaml`) :
 
 ```bash
-# Démarrer tous les services
-docker compose up -d
+# Démarre la stack du robot comme le système le fait au démarrage
+sudo systemctl start botbrain.service
 
-# Démarrer des services spécifiques
-docker compose up -d state_machine bringup localization navigation
+# Ou les mêmes services à la main
+docker compose up -d bringup rosbridge localization navigation yolo jetson_stats state_machine
+
+# Un sous-ensemble, pendant le débogage
+docker compose up -d state_machine bringup
 
 # Voir les logs
 docker compose logs -f bringup
 
-# Arrêter les services
-docker compose down
+# Arrêter
+sudo systemctl stop botbrain.service
 ```
 
-### Vérifier que le Système Fonctionne
+> ⚠️ **Avertissement**
+>
+> **Passez toujours la liste des services.** Le compose ne déclare aucun `profiles`, donc
+> un `docker compose up -d` nu démarre les 17 services — y compris les
+> modèles `base` et `yolo_base`, les trois builders, les conteneurs de développement et les
+> serveurs web de développement et de production en concurrence pour le même port.
+
+### Vérifier que le système fonctionne
+
+ROS tourne à l'intérieur des conteneurs, pas sur l'hôte :
 
 ```bash
 # Vérifier les nœuds actifs
-ros2 node list
+docker compose exec bringup bash -lc "ros2 node list"
 
 # Vérifier les topics
-ros2 topic list
+docker compose exec bringup bash -lc "ros2 topic list"
 ```
 
-### Conteneur de Développement
+### Conteneur de développement
 
-Si vous voulez utiliser la même image docker pour le développement, sans créer un nouveau service, il est possible d'exécuter un conteneur de développement interactif :
+Si vous voulez utiliser la même image Docker pour le développement, sans créer un nouveau service, il est possible d'exécuter un conteneur de développement interactif :
 
 ```bash
-# Initialiser le conteneur de développement
-cd botbrain_ws
+# Démarrer le conteneur de développement
 docker compose up dev -d
 
-# Initialiser un terminal interactif
+# Ouvrir un terminal interactif
 docker compose exec dev bash
 ```
 
-Une fois le terminal interactif ouvert, vous pouvez l'utiliser pour créer, compiler et exécuter de nouvelles fonctionnalités qui ne sont pas encore intégrées aux services docker.
+Une fois le terminal interactif ouvert, vous pouvez l'utiliser pour créer, compiler et exécuter de nouvelles fonctionnalités qui ne sont pas encore intégrées aux services Docker.
 
-## Structure du Dépôt
+## Structure du dépôt
 
 ```
 botbrain_ws/
 ├── README.md                          # Ce fichier
-├── LICENSE                            # Licence MIT
-│
 ├── robot_config.yaml                  # Fichier de configuration principal
-├── install.sh                         # Script d'installation automatisée
-├── robot_select.sh                    # Aide à la sélection du robot
-│
-├── docker-compose.yaml                # Définition des services Docker
-├── botbrain.service                   # Service systemd de démarrage automatique
-├── cyclonedds_config.xml              # Configuration du middleware DDS
+├── robot_select.sh                    # Lit robot_model et source le setup du robot au démarrage
+├── cyclonedds_config.xml              # Configuration DDS (générée par install.sh)
 │
 └── src/                               # Packages ROS 2
     │
-    ├── Packages Système Central
-    │   ├── bot_bringup/               # Lancement principal & coordination twist mux
-    │   ├── bot_custom_interfaces/     # Messages, services, actions personnalisés
-    │   └── bot_state_machine/         # Gestion du cycle de vie & états
+    ├── Core System Packages
+    │   ├── bot_bringup/               # Coordination principale du lancement et twist mux
+    │   ├── bot_custom_interfaces/     # Messages, services et actions personnalisés
+    │   └── bot_state_machine/         # Gestion du cycle de vie et des états
     │
-    ├── Modèle Robot & Visualisation
-    │   └── bot_description/           # Modèles URDF/XACRO & robot_state_publisher
-    │
-    ├── Navigation & Localisation
-    │   ├── bot_localization/          # SLAM RTABMap (visuel & LiDAR)
+    ├── Navigation & Localization
+    │   ├── bot_localization/          # SLAM RTABMap (visuel et LiDAR)
     │   └── bot_navigation/            # Stack de navigation Nav2
     │
-    ├── Perception & Contrôle
-    │   ├── bot_yolo/                  # Détection d'objets YOLOv8/v11
-    │   └── joystick-bot/              # Interface manette de jeu
+    ├── Perception
+    │   └── bot_yolo/                  # Détection d'objets YOLO
     │
-    ├── IA & Surveillance
-    │   ├── bot_jetson_stats/          # Surveillance matérielle Jetson
-    │   └── bot_rosa/                  # Contrôle par langage naturel ROSA AI
+    ├── Monitoring
+    │   └── bot_jetson_stats/          # Surveillance matérielle Jetson
     │
-    └── Packages Spécifiques aux Robots
-        ├── g1_pkg/                    # Interface matérielle Unitree G1
+    └── Robot-Specific Packages
         ├── go2_pkg/                   # Interface matérielle Unitree Go2
+        ├── go2w_pkg/                  # Interface matérielle Unitree Go2W
+        ├── g1_pkg/                    # Interface matérielle Unitree G1
         ├── tita_pkg/                  # Interface matérielle Tita
-        └── your_robot_pkg/            # Votre robot personnalisé (voir guide ci-dessous)
+        └── your_robot_pkg/            # Votre robot personnalisé (voir le guide ci-dessous)
 ```
 
-## Création d'un Package Robot Personnalisé
+## Création d'un package robot personnalisé
 
-Pour ajouter le support d'une nouvelle plateforme robot, suivez ce guide en utilisant [go2_pkg](../../../botbrain_ws/src/go2_pkg) comme modèle de référence.
+Pour ajouter le support d'une nouvelle plateforme robot, suivez ce guide en prenant [go2_pkg](../../../botbrain_ws/src/go2_pkg) comme référence.
 
-**Note** : Le package go2_pkg communique avec le robot Unitree Go2 via des topics ROS 2 (s'abonnant aux topics ROS 2 natifs d'Unitree et les republiant au format BotBrain). Votre package robot personnalisé peut utiliser une communication similaire basée sur les topics, des APIs matérielles directes ou des interfaces SDK selon l'architecture de votre robot. L'idée est de créer une interface de package standard entre les packages botbrain_ws et le robot.
+> ℹ️ **Remarque**
+>
+> Le package go2_pkg communique avec le robot Unitree Go2 via des topics ROS 2 (en s'abonnant aux topics ROS 2 natifs d'Unitree et en les republiant au format BotBrain). Votre package robot personnalisé peut utiliser une communication par topics, des APIs matérielles directes ou des interfaces SDK, selon l'architecture de votre robot. L'idée est de créer une interface standard entre les packages de botbrain_ws et le robot.
 
-### Structure de Package Requise
+### Structure de package requise
 
-Votre package robot personnalisé doit suivre cette convention de nommage pour fonctionner parfaitement avec tous les packages : `{robot_model}_pkg`
+Votre package robot personnalisé doit suivre cette convention de nommage pour fonctionner avec tous les packages : `{robot_model}_pkg`
 
 ```
 {robot_model}_pkg/
@@ -184,42 +184,41 @@ Votre package robot personnalisé doit suivre cette convention de nommage pour f
 ├── CMakeLists.txt                     # Configuration de build
 ├── README.md                          # Documentation du package
 ├── launch/
-│   └── robot_interface.launch.py     # REQUIS : Lanceur principal de l'interface matérielle
+│   └── robot_interface.launch.py     # REQUIS : launch principal de l'interface
 ├── config/
-│   └── nav2_params.yaml               # REQUIS : Paramètres de navigation
+│   └── nav2_params.yaml               # REQUIS : paramètres de navigation
 ├── scripts/
-│   ├── {robot_model}_read.py                # REQUIS : Lit les données des capteurs du robot
-│   └── {robot_model}_write.py               # REQUIS : Envoie les commandes au robot
-├── {robot_model}_pkg/                 # Répertoire du package Python
-│   └── tools/                         # OPTIONNEL : Outils de l'assistant ROSA AI
-│       ├── __init__.py                # Initialisation vide du package
-│       └── {robot_model}.py           # Outils LangChain pour l'intégration ROSA
+│   └── robot_node.py                  # REQUIS (Python) : le nœud d'interface matérielle
+│                                      #   -- ou src/ + include/ si vous l'écrivez en C++
 ├── xacro/
-│   └── robot.xacro                    # REQUIS : Modèle URDF du robot
-└── meshes/
-    └── *.dae, *.stl                   # Maillages visuels & de collision
+│   └── robot.xacro                    # REQUIS : modèle du robot (ou urdf/robot.urdf)
+├── maps/                              # REQUIS : où sont écrites les bases RTAB-Map et
+│                                      #   leurs paires .pgm/.yaml
+├── meshes/
+│   └── *.dae, *.stl                   # Maillages visuels et de collision
+└── {robot_model}_setup.bash           # REQUIS : sourcé à chaque démarrage
 ```
 
-### Guide de Création Étape par Étape
+### Guide étape par étape
 
-#### 1. Créer un Nouveau Package ROS 2
+#### 1. Créer un nouveau package ROS 2
 
-Créez la structure du package en utilisant les outils ROS 2 (si vous n'avez pas ros2 installé sur votre système hôte, cela peut être fait depuis un conteneur de développement) :
+Créez la structure du package avec les outils ROS 2 (si ROS 2 n'est pas installé sur l'hôte, cela peut se faire depuis le conteneur de développement) :
 
 ```bash
 cd src/
-ros2 pkg create {robot_model}_pkg --build-type ament_cmake --dependencies rclcpp rclpy
+ros2 pkg create {robot_model}_pkg --build-type ament_cmake --dependencies rclcpp rclpy 
 cd {robot_model}_pkg
 ```
 
-Créez les répertoires requis :
+Créez les répertoires nécessaires :
 ```bash
 mkdir -p launch config scripts xacro meshes maps
 ```
 
 #### 2. Configurer package.xml
 
-Éditez `package.xml` et ajoutez les dépendances requises :
+Éditez `package.xml` et ajoutez les dépendances nécessaires :
 - Ajoutez `bot_custom_interfaces` comme dépendance
 - Mettez à jour le nom du package, la version, la description et les informations du mainteneur
 - Assurez-vous que toutes les dépendances de messages de capteurs sont incluses
@@ -227,278 +226,369 @@ mkdir -p launch config scripts xacro meshes maps
 #### 3. Configurer CMakeLists.txt
 
 Mettez à jour la configuration de build pour installer toutes les ressources du package :
-- Installez le répertoire des fichiers launch
-- Installez le répertoire des fichiers config
-- Installez les scripts comme exécutables
-- Installez les répertoires xacro, urdf et meshes
-- Utilisez `ament_python_install_package()` pour les modules Python
+- Installer le répertoire des fichiers launch
+- Installer le répertoire de config
+- Installer les scripts comme exécutables
+- Installer les répertoires xacro, urdf et meshes
 
-#### 4. Créer le Fichier Launch de l'Interface Matérielle
+#### 4. Créer le fichier launch de l'interface matérielle
 
 **CRITIQUE** : Créez `launch/robot_interface.launch.py` (nom exact requis)
 
 Ce fichier launch doit :
-- Lire `robot_config.yaml` depuis la racine du workspace
-- Extraire `robot_name` pour la configuration du namespace
-- Lancer des nœuds de cycle de vie pour la lecture et l'écriture matérielle
+- Lancer votre interface matérielle comme un `LifecycleNode` nommé `robot_node`, dans le namespace racine
+- Lancer `robot_state_publisher` avec la description de votre robot
 - Utiliser `LifecycleNode` de `launch_ros.actions`
-- Appliquer le namespace correct à tous les nœuds
 
-Référence : Voir [go2_pkg/launch/robot_interface.launch.py](../../../botbrain_ws/src/go2_pkg/launch/robot_interface.launch.py) pour un exemple complet.
+Référence : voir [go2_pkg/launch/robot_interface.launch.py](../../../botbrain_ws/src/go2_pkg/launch/robot_interface.launch.py).
 
-#### 5. Implémenter les Nœuds d'Interface Matérielle
+#### 5. Implémenter le nœud d'interface matérielle
 
-**Créez `scripts/{robot_model}_read.py`** - Lit les données des capteurs et publie sur ROS 2 :
+**Créez un seul nœud de cycle de vie nommé `robot_node`** qui à la fois lit les données
+des capteurs et accepte les commandes. Les quatre robots supportés suivent cette
+forme — les versions antérieures de BotBrain séparaient lecture et écriture en deux nœuds,
+et cette séparation a disparu.
 
 Ce nœud de cycle de vie doit :
-- S'initialiser comme `LifecycleNode` avec le nom `robot_read_node`
+- S'initialiser comme `LifecycleNode` avec le nom `robot_node`
 - Implémenter les callbacks de cycle de vie : `on_configure`, `on_activate`, `on_deactivate`, `on_cleanup`
-- Dans `on_configure` : Créer des publishers pour l'odométrie, l'IMU, les états des articulations et la batterie
-- Dans `on_activate` : Démarrer la boucle de lecture des données (typiquement 50Hz) depuis le matériel/topics du robot
-- Traiter les données des capteurs du robot et publier sur les topics ROS 2
-- Dans `on_deactivate` : Arrêter la publication des données mais maintenir les connexions
-- Dans `on_cleanup` : Fermer les connexions matérielles et libérer les ressources
+- Dans `on_configure` : créer des publishers pour l'odométrie, l'IMU, les joint states et la batterie, et un subscriber pour `cmd_vel_out`
+- Dans `on_activate` : démarrer la boucle de lecture des données et commencer à transmettre les commandes de vitesse
+- Dans `on_deactivate` : envoyer une commande d'arrêt (vitesse nulle) et cesser de publier, en gardant les connexions ouvertes
+- Dans `on_cleanup` : fermer les connexions matérielles et libérer les ressources
+- Optionnel : implémenter des services spécifiques au robot (changement de mode, arrêt d'urgence, lumières)
 
-Référence : Voir [go2_pkg/scripts/go2_read.py](../../../botbrain_ws/src/go2_pkg/scripts/go2_read.py) pour l'implémentation complète.
+Publiez dans le **namespace racine** — `odom`, `imu/data`, `joint_states`, `battery` —
+et laissez `prefix`, si vous le supportez, ne s'appliquer qu'aux frame ids de TF.
+`bot_navigation` comme le dashboard attendent les noms sans préfixe.
 
-**Créez `scripts/{robot_model}_write.py`** - Reçoit les commandes et les envoie au robot :
+Un watchdog `cmd_vel` vaut la peine : si `cmd_vel_out` devient silencieux
+pendant que le robot se déplace, freinez la base plutôt que de laisser la dernière commande en vigueur.
+Les quatre packages in-tree le font.
 
-Ce nœud de cycle de vie doit :
-- S'initialiser comme `LifecycleNode` avec le nom `robot_write_node`
-- Dans `on_configure` : Créer un subscriber pour le topic `cmd_vel_out` et établir la communication avec le robot
-- Implémenter un callback pour recevoir les commandes de vitesse et les transmettre au matériel du robot
-- Dans `on_deactivate` : Envoyer une commande d'arrêt (vitesse nulle) au robot
-- Dans `on_cleanup` : Fermer les connexions matérielles et libérer les ressources
-- Optionnellement : Implémenter des services spécifiques au robot (changement de mode, contrôle de démarche, etc.)
+Référence : [tita_pkg/scripts/robot_node.py](../../../botbrain_ws/src/tita_pkg/scripts/robot_node.py)
+pour une implémentation complète en Python, ou `go2_pkg`, `go2w_pkg` et `g1_pkg`
+pour l'équivalent en C++
+([src/robot.cpp](../../../botbrain_ws/src/go2_pkg/src/robot.cpp) + [src/robot_node.cpp](../../../botbrain_ws/src/go2_pkg/src/robot_node.cpp)
++ [include/robot.hpp](../../../botbrain_ws/src/go2_pkg/include/robot.hpp)). Les deux langages fonctionnent.
 
-Référence : Voir [go2_pkg/scripts/go2_write.py](../../../botbrain_ws/src/go2_pkg/scripts/go2_write.py) pour l'implémentation complète.
-
-#### 6. Créer les Paramètres de Navigation
+#### 6. Créer les paramètres de navigation
 
 Créez `config/nav2_params.yaml` avec les spécifications de votre robot. Voir la [Documentation Nav2](https://docs.nav2.org/) comme référence.
 
-Vous devrez ajouter un caractère joker aux sections de configuration des nœuds. Voir [go2_pkg/config/nav2_params.yaml](../../../botbrain_ws/src/go2_pkg/config/nav2_params.yaml) pour un exemple de configuration complète.
+Vous devrez ajouter un caractère joker dans les sections de configuration des nœuds. Voir [go2_pkg/config/nav2_params.yaml](../../../botbrain_ws/src/go2_pkg/config/nav2_params.yaml).
 
-#### 7. Créer la Description du Robot (XACRO)
+#### 7. Créer la description du robot (XACRO)
 
-Créez `xacro/robot.xacro` avec le modèle URDF de votre robot :
+Créez `xacro/robot.xacro` (ou `urdf/robot.urdf`) avec le modèle de votre robot :
 
 Votre fichier XACRO doit définir :
-- `base_link` comme le lien principal du corps du robot
+- `base_link` comme le link principal du corps du robot
 - `interface_link` comme la partie d'interface entre le robot et BotBrain
-- Toutes les articulations et liens du robot (jambes, bras, etc.)
-- Les liens des capteurs (caméras, LiDAR, IMU)
-- Les maillages visuels pour la visualisation RViz
+- Toutes les articulations et tous les links du robot (jambes, bras, etc.)
+- Les links des capteurs (caméras, LiDAR, IMU)
+- Les maillages visuels pour la visualisation dans RViz
 - Les maillages de collision pour la navigation
-- Les limites des articulations et la dynamique
+- Les limites et la dynamique des articulations
 - Les propriétés inertielles
 
-Référence : Voir [go2_pkg/xacro/robot.xacro](../../../botbrain_ws/src/go2_pkg/xacro/robot.xacro) pour la description complète du robot.
+Référence : voir [go2_pkg/xacro/robot.xacro](../../../botbrain_ws/src/go2_pkg/xacro/robot.xacro).
 
-#### 8. Configurer le Workspace
+#### 8. Créer le script de setup
 
-Mettez à jour le `robot_config.yaml` du workspace (cela peut être fait via install.sh) :
+**CRITIQUE** : Créez `{robot_model}_setup.bash` à la racine de votre package (nom exact
+requis).
+
+À chaque démarrage, `botbrain_ws/robot_select.sh` lit `robot_model` depuis
+`robot_config.yaml`, construit le chemin
+`src/{robot_model}_pkg/{robot_model}_setup.bash` et le `source`. C'est le
+seul point d'accroche dont vous disposez pour préparer l'hôte avant qu'un conteneur
+ne démarre, et c'est là que les packages in-tree configurent l'interface reliée au robot : ils lisent
+`network_interface` depuis `robot_config.yaml` et, dans les packages Unitree, lui attribuent une
+IP statique sur le sous-réseau du robot via `nmcli`. Le DDS des conteneurs est déjà
+configuré par `docker-compose.yaml`.
+
+**Si ce fichier manque, la stack démarre quand même, mais l'interface n'est pas
+configurée** et le robot devient injoignable. Il n'y a pas d'erreur au-delà d'une ligne d'avertissement
+dans le log de démarrage, ce qui rend ce problème lent à diagnostiquer. Si votre robot
+n'a besoin d'aucun setup côté hôte, livrez quand même le fichier, vide.
+
+Référence : voir [go2_pkg/go2_setup.bash](../../../botbrain_ws/src/go2_pkg/go2_setup.bash).
+
+#### 9. Configurer le workspace
+
+Mettez à jour le `robot_config.yaml` du workspace (cela peut être fait depuis install.sh) :
 
 ```yaml
 robot_configuration:
-  robot_name: "mon_robot"              # Namespace pour tous les topics
-  robot_model: "votre_robot"           # Doit correspondre au nom du package sans "_pkg"
-  description_file_type: "xacro"       # "xacro" ou "urdf"
-  network_interface: "eth0"            # Interface réseau pour la communication robot
+  robot_model: ""                      # Doit correspondre au nom du package sans "_pkg"
+  serial_number: ""                    # Numéro de série du robot (optionnel)
+  network_interface: ""                # Interface reliée au robot
+  default_map: "dummy.db"              # Base de carte sous {robot_model}_pkg/maps/ (modifiable plus tard)
+  camera_serial_number:                # '' d'un côté = pas de caméra là
+    front: ''
+    back: ''
 ```
 
-**IMPORTANT** : Le champ `robot_model` doit correspondre au nom de votre package **sans** le suffixe `_pkg` :
-- Nom du package : `votre_robot_pkg`
-- robot_model : `votre_robot`
+Les numéros de série des caméras sont lus ici pour **tous** les modèles de robot :
+`realsense.launch.py` lance un driver pour chaque côté dont le numéro de série
+est rempli.
 
-#### 9. Compiler et Tester
+**IMPORTANT** : Le champ `robot_model` doit correspondre au nom du package **sans** le suffixe `_pkg` :
+- Nom du package : `your_robot_pkg`
+- robot_model : `your_robot`
+
+#### 10. Compiler et tester
+
+L'install space de colcon est une **copie**, pas un symlink : rien de ce que vous éditez
+sous `src/` n'atteint un nœud en cours d'exécution tant que le package n'est pas recompilé.
+
+Depuis le conteneur de développement (`docker compose up dev -d && docker compose exec dev bash`) :
 
 ```bash
-# Compilez votre package
-cd ~/botbrain_workspace/BotBrain/botbrain_ws
-colcon build --packages-select votre_robot_pkg
+# Compiler votre package
+cd /botbrain_ws
+colcon build --packages-select your_robot_pkg
 
-# Sourcez le workspace
+# Sourcer le workspace
 source install/setup.bash
 
-# Testez votre interface matérielle
-ros2 launch votre_robot_pkg robot_interface.launch.py
+# Tester l'interface matérielle seule
+ros2 launch your_robot_pkg robot_interface.launch.py
 
-# Lancez avec le système complet
+# Ajouter twist_mux par-dessus (c'est tout ce que fait bringup.launch.py)
 ros2 launch bot_bringup bringup.launch.py
 ```
 
-Vous pouvez compiler et tester le nouveau package en utilisant un conteneur de développement.
+`bringup.launch.py` n'est pas toute la stack — il démarre votre interface robot et
+`twist_mux`, rien d'autre. Localisation, navigation, YOLO et le rosbridge auquel le
+dashboard se connecte sont des services compose séparés ; démarrez le vrai système
+avec `sudo systemctl start botbrain.service`, ou à la main avec la liste de services
+de [Démarrage rapide](#démarrage-rapide).
 
-#### 10. Créer les Outils ROSA (Optionnel)
-
-**ROSA** (Robot Operating System Assistant) est un assistant IA qui permet le contrôle en langage naturel de votre robot. En créant des outils pour ROSA, les utilisateurs peuvent interagir avec votre robot en utilisant des commandes conversationnelles.
-
-**Créez la structure du répertoire des outils :**
+Ou d'un coup, depuis la racine du dépôt, sans ouvrir de shell :
 
 ```bash
-mkdir -p {robot_model}_pkg/tools
-touch {robot_model}_pkg/tools/__init__.py
-touch {robot_model}_pkg/tools/{robot_model}.py
+docker compose run --rm --no-deps base bash -lc "colcon build --packages-select your_robot_pkg"
+sudo systemctl restart botbrain.service
 ```
 
-### Points d'Intégration du Package
+Éditer `bot_custom_interfaces` invalide tous les packages qui en dépendent —
+recompilez-les tous avec `docker compose up builder_base`, après avoir ajouté
+votre package à la liste de `builder_base` dans `docker-compose.yaml`.
 
-Le système BotBrain trouvera et utilisera automatiquement votre package basé sur ces conventions :
+### Points d'intégration du package
 
-1. **Nommage du Package** : format `{robot_model}_pkg`
-2. **Fichier Launch** : `launch/robot_interface.launch.py` (nom exact requis)
-3. **Config Navigation** : `config/nav2_params.yaml` (utilisé par bot_navigation)
-4. **Fichiers de Description** : `xacro/robot.xacro` ou `urdf/robot.urdf` (utilisé par bot_description)
+Le système BotBrain trouvera et utilisera automatiquement votre package sur la base de ces conventions :
 
-### Topics Requis que Votre Package Doit Fournir
+1. **Nom du package** : format `{robot_model}_pkg`
+2. **Fichier launch** : `launch/robot_interface.launch.py` (nom exact requis)
+3. **Configuration de navigation** : `config/nav2_params.yaml` (utilisé par bot_navigation)
+4. **Fichiers de description** : `xacro/robot.xacro` ou `urdf/robot.urdf` — chaque package robot porte son propre modèle et lance `robot_state_publisher` depuis son `robot_interface.launch.py`
+5. **Cartes** : `maps/` — `bot_localization` résout `src/{robot_model}_pkg/maps/` pour la base RTAB-Map nommée par `default_map`, et écrit la paire `.pgm`/`.yaml` correspondante à côté
+6. **Script de setup** : `{robot_model}_setup.bash` à la racine du package, sourcé par `robot_select.sh` à chaque démarrage
 
-Pour une intégration système complète, votre interface matérielle doit publier :
+### Topics requis que votre package doit fournir
 
-| Topic | Type de Message | Description | Fréquence |
-|-------|--------------|-------------|-----------|
-| `/{namespace}/odom` | nav_msgs/Odometry | Odométrie du robot | 50Hz |
-| `/{namespace}/imu` | sensor_msgs/Imu | Données IMU | 100Hz |
-| `/{namespace}/joint_states` | sensor_msgs/JointState | Positions/vitesses des articulations | 50Hz |
+Pour une intégration complète, votre interface matérielle doit publier :
+
+| Topic | Type de message | Description |
+|-------|--------------|-------------|
+| `odom` | nav_msgs/Odometry | Odométrie du robot |
+| `imu/data` | sensor_msgs/Imu | Données IMU |
+| `joint_states` | sensor_msgs/JointState | Positions/vitesses des articulations |
+| `battery` | sensor_msgs/BatteryState | État de la batterie, affiché dans le dashboard |
+
+Aucune fréquence n'est imposée. À titre de référence, `go2_pkg`, `go2w_pkg` et
+`g1_pkg` publient tout cela depuis un unique timer à 20 Hz, tandis que
+`tita_pkg` republie chaque message à son arrivée depuis le robot. Utilisez ce que votre
+matériel peut tenir — Nav2 se soucie de la continuité de `odom` et de TF, pas
+d'une fréquence particulière.
 
 Et s'abonner à :
 
-| Topic | Type de Message | Description |
+| Topic | Type de message | Description |
 |-------|--------------|-------------|
-| `/{namespace}/cmd_vel_out` | geometry_msgs/Twist | Commandes de vitesse depuis twist_mux |
+| `cmd_vel_out` | geometry_msgs/Twist | Commandes de vitesse depuis twist_mux |
+
+### Transformée requise
+
+Votre nœud doit diffuser **`odom` → `base_link`**. Nav2 ne planifie pas sans elle, et
+`bot_localization` complète la chaîne en publiant `map` → `odom` par-dessus. Le
+reste de l'arbre cinématique vient de `robot_state_publisher`, que votre
+`robot_interface.launch.py` démarre à partir de votre description.
+
+Si votre robot n'a aucune source de position absolue, diffusez quand même la transformée
+avec ce que vous avez, ne serait-ce qu'une position nulle et l'orientation de l'IMU,
+pour que `base_link` ait un parent auquel se rattacher.
 
 
-## Vue d'Ensemble des Packages
+## Vue d'ensemble des packages
 
-### Packages Système Central
-
-| Package | Description | Documentation |
-|---------|-------------|---------------|
-| [bot_bringup](../../../botbrain_ws/src/bot_bringup) | Coordination principale du lancement, multiplexeur twist et orchestration système | [README](../../../botbrain_ws/src/bot_bringup/README.md) |
-| [bot_state_machine](../../../botbrain_ws/src/bot_state_machine) | Gestion du cycle de vie, coordination des nœuds et contrôle de l'état du système | [README](../../../botbrain_ws/src/bot_state_machine/README.md) |
-| [bot_custom_interfaces](../../../botbrain_ws/src/bot_custom_interfaces) | Messages, services et actions ROS 2 personnalisés | [README](../../../botbrain_ws/src/bot_custom_interfaces/README.md) |
-| [bot_description](../../../botbrain_ws/src/bot_description) | Modèles URDF/XACRO du robot et robot_state_publisher | [README](../../../botbrain_ws/src/bot_description/README.md) |
-
-### Navigation & Localisation
-
-| Package | Description | Documentation |
-|---------|-------------|---------------|
-| [bot_localization](../../../botbrain_ws/src/bot_localization) | SLAM RTABMap avec support pour le mapping visuel et basé sur LiDAR | [README](../../../botbrain_ws/src/bot_localization/README.md) |
-| [bot_navigation](../../../botbrain_ws/src/bot_navigation) | Stack de navigation Nav2 avec configuration agnostique au robot | [README](../../../botbrain_ws/src/bot_navigation/README.md) |
-
-### Perception & Contrôle
-
-| Package | Description | Documentation |
-|---------|-------------|---------------|
-| [bot_yolo](../../../botbrain_ws/src/bot_yolo) | Détection d'objets YOLOv8/v11 avec accélération TensorRT | [README](../../../botbrain_ws/src/bot_yolo/README.md) |
-| [joystick-bot](../../../botbrain_ws/src/joystick-bot) | Interface manette de jeu avec interrupteur de sécurité dead-man | [README](../../../botbrain_ws/src/joystick-bot/README.md) |
-
-### Packages Spécifiques aux Robots
-
-| Package | Description | Documentation |
-|---------|-------------|---------------|
-| [go2_pkg](../../../botbrain_ws/src/go2_pkg) | Interface matérielle et description du Unitree Go2 quadrupède | [README](../../../botbrain_ws/src/go2_pkg/README.md) |
-| [tita_pkg](../../../botbrain_ws/src/tita_pkg) | Interface matérielle et description du Tita quadrupède | [README](../../../botbrain_ws/src/tita_pkg/README.md) |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <p align="center"><img src="../../images/features/orchestration.png" alt="" width="56"></p>
+      <h3 align="center">Packages système centraux</h3>
+      <ul>
+        <li><a href="../../../botbrain_ws/src/bot_bringup"><b>bot_bringup</b></a> - Coordination principale du lancement, multiplexeur twist et orchestration du système · <a href="../../../botbrain_ws/src/bot_bringup/README.md">README</a></li>
+        <li><a href="../../../botbrain_ws/src/bot_state_machine"><b>bot_state_machine</b></a> - Gestion du cycle de vie, coordination des nœuds et contrôle de l'état du système · <a href="../../../botbrain_ws/src/bot_state_machine/README.md">README</a></li>
+        <li><a href="../../../botbrain_ws/src/bot_custom_interfaces"><b>bot_custom_interfaces</b></a> - Messages, services et actions ROS 2 personnalisés · <a href="../../../botbrain_ws/src/bot_custom_interfaces/README.md">README</a></li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <p align="center"><img src="../../images/features/navigation.png" alt="" width="56"></p>
+      <h3 align="center">Navigation et localisation</h3>
+      <ul>
+        <li><a href="../../../botbrain_ws/src/bot_localization"><b>bot_localization</b></a> - SLAM RTABMap avec support du mapping visuel et LiDAR · <a href="../../../botbrain_ws/src/bot_localization/README.md">README</a></li>
+        <li><a href="../../../botbrain_ws/src/bot_navigation"><b>bot_navigation</b></a> - Stack de navigation Nav2 avec configuration agnostique · <a href="../../../botbrain_ws/src/bot_navigation/README.md">README</a></li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <p align="center"><img src="../../images/features/ai.png" alt="" width="56"></p>
+      <h3 align="center">Perception</h3>
+      <ul>
+        <li><a href="../../../botbrain_ws/src/bot_yolo"><b>bot_yolo</b></a> - Détection d'objets YOLO avec accélération TensorRT · <a href="../../../botbrain_ws/src/bot_yolo/README.md">README</a></li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <p align="center"><img src="../../images/features/monitoring.png" alt="" width="56"></p>
+      <h3 align="center">Surveillance</h3>
+      <ul>
+        <li><a href="../../../botbrain_ws/src/bot_jetson_stats"><b>bot_jetson_stats</b></a> - Surveillance matérielle Jetson (CPU, GPU, mémoire, températures) et contrôle du Wi-Fi · <a href="../../../botbrain_ws/src/bot_jetson_stats/README.md">README</a></li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top">
+      <p align="center"><img src="../../images/features/robots.png" alt="" width="56"></p>
+      <h3 align="center">Packages spécifiques aux robots</h3>
+      <ul>
+        <li><a href="../../../botbrain_ws/src/go2_pkg"><b>go2_pkg</b></a> - Interface matérielle et description de l'Unitree Go2 · <a href="../../../botbrain_ws/src/go2_pkg/README.md">README</a></li>
+        <li><a href="../../../botbrain_ws/src/go2w_pkg"><b>go2w_pkg</b></a> - Interface matérielle et description de l'Unitree Go2W · <a href="../../../botbrain_ws/src/go2w_pkg/README.md">README</a></li>
+        <li><a href="../../../botbrain_ws/src/g1_pkg"><b>g1_pkg</b></a> - Interface matérielle et description de l'Unitree G1 · <a href="../../../botbrain_ws/src/g1_pkg/README.md">README</a></li>
+        <li><a href="../../../botbrain_ws/src/tita_pkg"><b>tita_pkg</b></a> - Interface matérielle et description du Tita · <a href="../../../botbrain_ws/src/tita_pkg/README.md">README</a></li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
 ## Services Docker
 
 Le workspace inclut plusieurs services Docker pour le déploiement conteneurisé :
 
-| Service | Description | Démarrage Auto | Dépendances |
+La colonne « Démarre après » est l'ordre dans lequel ces services s'attendent à démarrer, pas quelque chose
+que Docker impose — le compose ne déclare aucun `depends_on`, donc démarrer
+un service n'en démarre jamais un autre.
+
+| Service | Description | Démarrage auto | Démarre après |
 |---------|-------------|------------|--------------|
 | `dev` | Conteneur de développement (interactif) | Non | - |
-| `builder_base` | Compile tous les packages du workspace | Non | - |
+| `builder_base` | Compile les packages listés dans `docker-compose.yaml` | Non | - |
 | `state_machine` | Service de gestion du cycle de vie | Oui | - |
 | `bringup` | Bringup principal du robot | Oui | state_machine |
+| `rosbridge` | Pont WebSocket auquel le dashboard se connecte | Oui | bringup |
 | `localization` | Localisation RTABMap | Oui | bringup |
 | `navigation` | Serveurs de navigation Nav2 | Oui | localization |
-| `rosa` | Services d'appel d'outils IA | Oui | bringup |
 | `yolo` | Service de détection d'objets | Oui | bringup |
+| `jetson_stats` | Surveillance matérielle Jetson | Oui | - |
+| `builder_yolo` | Compile le package bot_yolo | Non | - |
 
 ### Utilisation de Docker
 
-```bash
-# Démarrer tous les services
-docker compose up -d
+Toutes ces commandes se lancent depuis la **racine du dépôt** :
 
-# Démarrer un service spécifique avec ses dépendances
-docker compose up -d navigation  # Démarre automatiquement bringup, localization
+```bash
+# Démarre la stack du robot
+sudo systemctl start botbrain.service
+
+# Ou les mêmes services à la main — toujours avec une liste de services
+docker compose up -d bringup rosbridge localization navigation yolo jetson_stats state_machine
+
+# Un seul service. Le compose ne déclare pas de depends_on, donc rien d'autre
+# n'est démarré avec lui
+docker compose up -d navigation
 
 # Voir les logs
 docker compose logs -f bringup
 
-# Arrêter tous les services
-docker compose down
+# Arrêter
+sudo systemctl stop botbrain.service
+```
 
-# Recompiler après des modifications de code
-docker compose build
-docker compose up -d
+Après avoir modifié le code dans `src/`, `docker compose build` n'a rien
+à faire — les images viennent de Docker Hub. Reconstruisez le workspace :
+
+```bash
+docker compose run --rm --no-deps base bash -lc "colcon build --packages-select <pkg>"
+sudo systemctl restart botbrain.service
 ```
 
 ## Configuration
 
-### Fichier de Configuration Principal
+### Fichier de configuration principal
 
 Le fichier [robot_config.yaml](../../../botbrain_ws/robot_config.yaml) est le point central de configuration :
 
 ```yaml
 robot_configuration:
 
-  # Identifiant du robot - utilisé comme namespace pour tous les topics
-  robot_name: ""                    # Exemple : "go2_robot1", "tita_lab"
-
   # Type de robot - détermine quel package matériel lancer
-  robot_model: "go2"                # Options : "go2", "tita", "votre_robot"
+  robot_model: ""                   # Options : "go2", "go2w", "g1", "tita", "your_robot"
 
-  # Format du fichier de description
-  description_file_type: "xacro"    # Options : "xacro", "urdf"
+  # Numéro de série du robot (optionnel)
+  serial_number: ""
 
-  # Interface réseau pour la communication ROS2
-  network_interface: "eno1"         # Exemple : "eth0", "wlan0", "eno1"
+  # Interface réseau reliée au robot
+  network_interface: ""             # Exemple : "eth0", "eno1"
 
-  # Spécifique à Tita : namespace pour la communication du robot Tita
-  tita_namespace: "tita3036731"     # Utilisé uniquement quand robot_model: "tita"
+  # Tita : namespace interne du robot Tita
+  tita_namespace: ""                # Utilisé uniquement quand robot_model: "tita"
 
-  # Clé API OpenAI pour les fonctionnalités IA (optionnel)
-  openai_api_key: ""                # Requis pour l'assistant ROSA AI
-
-  # Configuration Wi-Fi (optionnel)
+  # Configuration Wi-Fi
   wifi_interface: ""                # Nom de l'interface Wi-Fi (ex. : "wlan0")
   wifi_ssid: ""                     # SSID du réseau Wi-Fi
   wifi_password: ""                 # Mot de passe du réseau Wi-Fi
+
+  # Base de données de carte par défaut (sous {robot_model}_pkg/maps/) ; modifiable plus tard
+  default_map: "dummy.db"
 ```
 
-### Configuration Réseau
+### Configuration réseau
 
-Le workspace utilise CycloneDDS pour la communication ROS 2. Configuration dans [cyclonedds_config.xml](../../../botbrain_ws/cyclonedds_config.xml) :
+Le workspace utilise CycloneDDS pour la communication ROS 2. Configuration dans [cyclonedds_config.xml](../../../botbrain_ws/cyclonedds_config.xml).
 
-Définissez l'interface réseau dans [robot_config.yaml](../../../botbrain_ws/robot_config.yaml) pour correspondre à votre connexion matérielle.
+L'installeur génère ce fichier à partir du `network_interface` de [robot_config.yaml](../../../botbrain_ws/robot_config.yaml) ; si vous changez l'interface plus tard, ajustez les deux.
 
-### Service Systemd de Démarrage Automatique
+### Service systemd de démarrage automatique
 
-Le fichier [botbrain.service](../../../botbrain_ws/botbrain.service) active le démarrage automatique au boot :
+Le fichier [botbrain.service](../../../utils/systemd/botbrain.service) active le démarrage automatique au boot :
 
 ```bash
-# Installer le service (fait par install.sh)
-sudo cp botbrain.service /etc/systemd/system/
+# Installer le service (fait par utils/install.sh)
+sed "s|BOTBRAIN_WORKSPACE_PATH|$PWD|g" utils/systemd/botbrain.service | sudo tee /etc/systemd/system/botbrain.service >/dev/null
 sudo systemctl daemon-reload
 sudo systemctl enable botbrain.service
 
 # Contrôle manuel
 sudo systemctl start botbrain.service   # Démarrer maintenant
 sudo systemctl stop botbrain.service    # Arrêter
-sudo systemctl status botbrain.service  # Vérifier le statut
+sudo systemctl status botbrain.service  # Voir le statut
 
 # Voir les logs
 journalctl -u botbrain.service -f
 ```
 
-### Ajout du Support pour de Nouveaux Robots
+### Ajout du support pour de nouveaux robots
 
-Voir le guide [Création d'un Package Robot Personnalisé](#création-dun-package-robot-personnalisé) ci-dessus. Nous accueillons particulièrement les contributions qui ajoutent le support pour de nouvelles plateformes de robots !
+Voir le guide [Création d'un package robot personnalisé](#création-dun-package-robot-personnalisé). Les contributions qui ajoutent le support de nouvelles plateformes sont plus que bienvenues !
 
-<p align="center">Fait avec ❤️ au Brésil</p>
+---
+
+<p align="center">Fait avec 💜 au Brésil</p>
 
 <p align="right">
-  <img src="https://cdn.prod.website-files.com/672ed723fbdc1589fa127239/67522c0342667cac3a16a994_Bot%20icon%20(1).png" alt="Icône Bot" width="110">
+  <img src="../../images/brand/icon.png" width="110">
 </p>

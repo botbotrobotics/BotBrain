@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { useSupabase } from '@/contexts/SupabaseProvider';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { Bot, TrendingUp, Star, Clock, Zap, ChevronDown, ChevronUp } from 'lucide-react';
 import { Database } from '@/types/database.types';
+import { getRobotProfileDisplayName } from '@/config/robot-profiles';
 
 type Robot = Database['public']['Tables']['robots']['Row'];
 
@@ -16,7 +18,8 @@ interface RobotUsage {
 }
 
 export default function RobotUsageAnalytics() {
-  const { supabase, user } = useSupabase();
+  const { supabase, user, loading: authLoading } = useSupabase();
+  const { t } = useLanguage();
   const [robotUsage, setRobotUsage] = useState<RobotUsage[]>([]);
   const [loading, setLoading] = useState(true);
   const [totalUsage, setTotalUsage] = useState(0);
@@ -35,7 +38,7 @@ export default function RobotUsageAnalytics() {
           .from('robots')
           .select('*')
           .eq('user_id', user.id)
-          .order('created_at', { ascending: false });
+          .order('created_at', { ascending: false }) as { data: Robot[] | null };
 
         if (!robots) return;
 
@@ -75,7 +78,7 @@ export default function RobotUsageAnalytics() {
             .eq('robot_id', robot.id)
             .order('created_at', { ascending: false })
             .limit(1)
-            .single();
+            .maybeSingle() as { data: { created_at: string } | null };
 
           // Determine trend
           let trend: 'up' | 'down' | 'stable' = 'stable';
@@ -114,7 +117,7 @@ export default function RobotUsageAnalytics() {
           .from('audit_logs')
           .select('created_at')
           .eq('user_id', user.id)
-          .not('robot_id', 'is', null);
+          .not('robot_id', 'is', null) as { data: { created_at: string }[] | null };
 
         if (peakHour && peakHour.length > 0) {
           const hourCounts: { [key: number]: number } = {};
@@ -140,11 +143,16 @@ export default function RobotUsageAnalytics() {
       }
     };
 
+    if (authLoading) return; // auth still resolving -> keep skeleton
+    if (!user || !supabase) {
+      setLoading(false); // auth settled without session -> render empty state
+      return;
+    }
     fetchRobotUsage();
-  }, [user, supabase]);
+  }, [user, supabase, authLoading]);
 
   const formatLastUsed = (timestamp: string | null) => {
-    if (!timestamp) return 'Never';
+    if (!timestamp) return t('dashboardPage', 'never');
 
     const date = new Date(timestamp);
     const now = new Date();
@@ -153,10 +161,10 @@ export default function RobotUsageAnalytics() {
     const diffHours = Math.floor(diffMs / 3600000);
     const diffDays = Math.floor(diffMs / 86400000);
 
-    if (diffMins < 1) return 'Just now';
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    if (diffDays < 7) return `${diffDays}d ago`;
+    if (diffMins < 1) return t('dashboardPage', 'justNow');
+    if (diffMins < 60) return t('dashboardPage', 'minutesAgo').replace('{count}', diffMins.toString());
+    if (diffHours < 24) return t('dashboardPage', 'hoursAgo').replace('{count}', diffHours.toString());
+    if (diffDays < 7) return t('dashboardPage', 'daysAgo').replace('{count}', diffDays.toString());
     return date.toLocaleDateString();
   };
 
@@ -188,7 +196,7 @@ export default function RobotUsageAnalytics() {
       <div className="bg-white dark:bg-botbot-dark rounded-2xl p-4 shadow-lg h-full min-h-[280px] flex items-center justify-center">
         <div className="text-center">
           <Bot className="h-10 w-10 text-gray-400 mx-auto mb-2" />
-          <p className="text-sm text-gray-500 dark:text-gray-400">No robots configured yet</p>
+          <p className="text-sm text-gray-500 dark:text-gray-400">{t('dashboardPage', 'noRobotsConfigured')}</p>
         </div>
       </div>
     );
@@ -206,10 +214,10 @@ export default function RobotUsageAnalytics() {
           </div>
           <div>
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
-              Robot Fleet Usage
+              {t('dashboardPage', 'robotFleetUsage')}
             </h3>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              {robotUsage.length} robot{robotUsage.length !== 1 ? 's' : ''}
+              {robotUsage.length} {robotUsage.length !== 1 ? t('dashboardPage', 'robots') : t('dashboardPage', 'robot')}
             </p>
           </div>
         </div>
@@ -218,12 +226,12 @@ export default function RobotUsageAnalytics() {
             <span className="text-xs font-bold text-violet-700 dark:text-violet-300">
               {totalUsage.toLocaleString()}
             </span>
-            <span className="text-xs text-violet-600 dark:text-violet-400">actions</span>
+            <span className="text-xs text-violet-600 dark:text-violet-400">{t('dashboardPage', 'actions')}</span>
           </div>
           {mostActiveTime && (
             <div className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
               <Clock className="h-3 w-3" />
-              <span>Peak: {mostActiveTime}</span>
+              <span>{t('dashboardPage', 'peak')} {mostActiveTime}</span>
             </div>
           )}
         </div>
@@ -255,12 +263,12 @@ export default function RobotUsageAnalytics() {
                       <Star className="h-3 w-3 text-yellow-500 fill-yellow-500 flex-shrink-0" />
                     )}
                     <span className="text-[10px] px-1.5 py-0.5 rounded bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400">
-                      {usage.robot.type}
+                      {getRobotProfileDisplayName(usage.robot.type)}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 mt-0.5">
                     <p className="text-[11px] text-gray-600 dark:text-gray-400">
-                      {usage.usageCount.toLocaleString()} actions
+                      {usage.usageCount.toLocaleString()} {t('dashboardPage', 'actions')}
                     </p>
                     <span className="text-[11px] text-gray-400">•</span>
                     <p className="text-[11px] text-gray-500 dark:text-gray-500">
@@ -271,7 +279,7 @@ export default function RobotUsageAnalytics() {
                         <span className="text-[11px] text-gray-400">•</span>
                         <div className="flex items-center gap-1">
                           <Zap className="h-2.5 w-2.5 text-green-500" />
-                          <span className="text-[11px] text-green-600 dark:text-green-400">Active</span>
+                          <span className="text-[11px] text-green-600 dark:text-green-400">{t('dashboardPage', 'active')}</span>
                         </div>
                       </>
                     )}
@@ -313,12 +321,12 @@ export default function RobotUsageAnalytics() {
           {isExpanded ? (
             <>
               <ChevronUp className="h-3 w-3" />
-              <span>Show less</span>
+              <span>{t('dashboardPage', 'showLess')}</span>
             </>
           ) : (
             <>
               <ChevronDown className="h-3 w-3" />
-              <span>Show {robotUsage.length - 3} more</span>
+              <span>{t('dashboardPage', 'showMoreCount').replace('{count}', String(robotUsage.length - 3))}</span>
             </>
           )}
         </button>

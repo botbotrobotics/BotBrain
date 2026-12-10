@@ -11,7 +11,6 @@ export const servicesMessages: Record<ServiceType, string> = {
   pose: 'pose',
   mode: 'mode',
   talk: 'talk',
-  delivery: 'delivery_control',
 };
 
 export const ServiceMsgType: Record<ServiceType, keyof typeof rosTypes> = {
@@ -22,7 +21,6 @@ export const ServiceMsgType: Record<ServiceType, keyof typeof rosTypes> = {
   mode: 'mode',
   pose: 'pose',
   talk: 'talk',
-  delivery: 'bool',
 };
 
 /**
@@ -41,8 +39,6 @@ export const topicsMessages = {
   camera: 'compressed_camera',
   sportModeState: 'lf/sportmodestate',
   robotStatus: 'robot_status',
-  thermal: 'viz/camcam/thermal/compressed_image',
-  rgb: 'viz/camcam/rgb/compressed_image',
   back: 'compressed_back_camera',
   goalPose: 'goal_pose',
   cancelGoal: 'cancel_goal',
@@ -72,8 +68,6 @@ export const TopicMsgType: Record<
   velocityNipple: 'twist',
   sportModeState: 'sportModeState',
   robotStatus: 'robotStatus',
-  thermal: 'image',
-  rgb: 'image',
   back: 'image',
   goalPose: 'poseStamped',
   cancelGoal: 'bool',
@@ -194,19 +188,25 @@ export class ROSServiceFactory extends ROSBase {
     super(rosCon, useDummyData);
   }
 
-  private createService = (serviceName: ServiceType): ROSLIB.Service<unknown, unknown> => {
+  private createService = (
+    serviceName: ServiceType,
+    nameOverride?: string
+  ): ROSLIB.Service<unknown, unknown> => {
     const serviceType = getRosServiceType(ServiceMsgType[serviceName]);
-    console.log(`Creating service: ${serviceName}, type: ${serviceType}, path: ${getRosService(serviceName, this.isDummy)}`);
-    
+    const resolvedName = nameOverride
+      ? `${this.isDummy ? '/dummy' : ''}/${nameOverride}`
+      : getRosService(serviceName, this.isDummy);
+    console.log(`Creating service: ${serviceName}, type: ${serviceType}, path: ${resolvedName}`);
+
     return new ROSLIB.Service({
       ros: this.ros,
-      name: getRosService(serviceName, this.isDummy),
+      name: resolvedName,
       serviceType: serviceType,
     });
   };
 
   public callServiceWithCallback(options: ServiceOptions) {
-    const service = this.createService(options.typeKey);
+    const service = this.createService(options.typeKey, options.serviceNameOverride);
     const request = {
       ...options.request,
     };

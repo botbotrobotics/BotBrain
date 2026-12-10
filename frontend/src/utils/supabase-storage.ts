@@ -1,5 +1,27 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnySupabaseClient = SupabaseClient<any, any, any>;
+
+// Storage bucket names
+const YOLO_BUCKET = 'yolo_images';
+
+/**
+ * Determine which bucket an image path belongs to
+ */
+export function detectBucket(urlOrPath: string | null): 'yolo_images' | null {
+  if (!urlOrPath || urlOrPath === 'n/a') {
+    return null;
+  }
+
+  if (urlOrPath.includes('yolo_images')) {
+    return YOLO_BUCKET;
+  }
+
+  // Default to yolo_images for backward compatibility
+  return YOLO_BUCKET;
+}
+
 /**
  * Extract the storage path from a full URL or return the path as-is if it's already relative
  */
@@ -44,23 +66,32 @@ export function extractStoragePath(urlOrPath: string | null): string | null {
 
 /**
  * Get a signed URL for a protected storage object
+ * Automatically detects the bucket from the path
  */
 export async function getSignedImageUrl(
-  supabase: SupabaseClient,
+  supabase: AnySupabaseClient,
   urlOrPath: string | null,
   expiresIn: number = 3600 // 1 hour default
 ): Promise<string | null> {
   const path = extractStoragePath(urlOrPath);
-  
+
   if (!path) {
     return null;
   }
 
+  // Detect which bucket this image belongs to
+  const bucket = detectBucket(urlOrPath);
+  if (!bucket) {
+    return null;
+  }
+
   try {
-    // For yolo_images bucket
+    // Remove the bucket name from the path
+    const cleanPath = path.replace(`${bucket}/`, '');
+
     const { data, error } = await supabase.storage
-      .from('yolo_images')
-      .createSignedUrl(path.replace('yolo_images/', ''), expiresIn);
+      .from(bucket)
+      .createSignedUrl(cleanPath, expiresIn);
 
     if (error) {
       console.error('Error creating signed URL:', error);
@@ -78,7 +109,7 @@ export async function getSignedImageUrl(
  * Get multiple signed URLs in batch
  */
 export async function getSignedImageUrls(
-  supabase: SupabaseClient,
+  supabase: AnySupabaseClient,
   urlsOrPaths: (string | null)[],
   expiresIn: number = 3600
 ): Promise<(string | null)[]> {
@@ -88,23 +119,30 @@ export async function getSignedImageUrls(
 
 /**
  * Delete an image from storage
+ * Automatically detects the bucket from the path
  */
 export async function deleteStorageImage(
-  supabase: SupabaseClient,
+  supabase: AnySupabaseClient,
   urlOrPath: string | null
 ): Promise<boolean> {
   const path = extractStoragePath(urlOrPath);
-  
+
   if (!path) {
     return false;
   }
 
+  // Detect which bucket this image belongs to
+  const bucket = detectBucket(urlOrPath);
+  if (!bucket) {
+    return false;
+  }
+
   try {
-    // Remove the bucket name from the path if present
-    const cleanPath = path.replace('yolo_images/', '');
-    
+    // Remove the bucket name from the path
+    const cleanPath = path.replace(`${bucket}/`, '');
+
     const { error } = await supabase.storage
-      .from('yolo_images')
+      .from(bucket)
       .remove([cleanPath]);
 
     if (error) {
@@ -123,7 +161,7 @@ export async function deleteStorageImage(
  * Delete multiple images from storage
  */
 export async function deleteStorageImages(
-  supabase: SupabaseClient,
+  supabase: AnySupabaseClient,
   urlsOrPaths: (string | null)[]
 ): Promise<boolean[]> {
   const promises = urlsOrPaths.map(url => deleteStorageImage(supabase, url));

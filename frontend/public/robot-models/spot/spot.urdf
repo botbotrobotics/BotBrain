@@ -1,0 +1,534 @@
+<?xml version="1.0" encoding="utf-8"?>
+<robot name="Spot">
+  <link name="world"/>
+  <link name="base_link">
+    <inertial>
+      <origin xyz="0 0 -0.00496172" rpy="0 0 0"/>
+      <mass value="16.70765114"/>
+      <inertia ixx="0.08154379" ixy="0" ixz="0" iyy="0.54923117" iyz="0" izz="0.56945437"/>
+    </inertial>
+    <visual name="mesh_0">
+      <geometry>
+        <mesh filename="package://spot_description/meshes/mesh_0.obj"/>
+      </geometry>
+    </visual>
+    <visual name="tn__Corpo139_WG_1">
+      <origin xyz="0.23945381 0 0.08671069" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://spot_description/meshes/botbrain.obj" scale="1 1 1"/>
+      </geometry>
+    </visual>
+    <!-- <visual name="os0_mesh">
+      <geometry>
+        <mesh filename="package://spot_description/meshes/os0_mesh.obj"/>
+      </geometry>
+    </visual> -->
+    <!-- <visual name="CameraMode">
+      <geometry>
+        <mesh filename="package://spot_description/meshes/CameraMode.obj"/>
+      </geometry>
+    </visual>
+    <visual name="CameraMode">
+      <geometry>
+        <mesh filename="package://spot_description/meshes/CameraMode_1.obj"/>
+      </geometry>
+    </visual> -->
+    <collision name="mesh_0">
+      <geometry>
+        <box size="0.85000002 0.2 0.14"/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="fl_hip">
+    <inertial>
+      <origin xyz="-0.01586739 0.00855842 0.00000903" rpy="0 0 0"/>
+      <mass value="1.13688338"/>
+      <inertia ixx="0.00122166" ixy="0.00017753" ixz="-0.0000018" iyy="0.00158958" iyz="0.00000133" izz="0.00172902"/>
+    </inertial>
+    <visual name="mesh_0">
+      <geometry>
+        <mesh filename="package://spot_description/meshes/mesh_0_1.obj"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="fr_hip">
+    <inertial>
+      <origin xyz="-0.01586739 -0.00855842 0.00000903" rpy="0 0 0"/>
+      <mass value="1.13688338"/>
+      <inertia ixx="0.00122166" ixy="-0.00017753" ixz="-0.0000018" iyy="0.00158958" iyz="-0.00000133" izz="0.00172902"/>
+    </inertial>
+    <visual name="mesh_0">
+      <geometry>
+        <mesh filename="package://spot_description/meshes/mesh_0_2.obj"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="hl_hip">
+    <inertial>
+      <origin xyz="0.01586739 0.00855842 0.00000903" rpy="0 0 0"/>
+      <mass value="1.13688338"/>
+      <inertia ixx="0.00122166" ixy="-0.00017753" ixz="0.0000018" iyy="0.00158958" iyz="0.00000133" izz="0.00172902"/>
+    </inertial>
+    <visual name="mesh_0">
+      <geometry>
+        <mesh filename="package://spot_description/meshes/mesh_0_3.obj"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="hr_hip">
+    <inertial>
+      <origin xyz="0.01586739 -0.00855842 0.00000903" rpy="0 0 0"/>
+      <mass value="1.13688338"/>
+      <inertia ixx="0.00122166" ixy="0.00017753" ixz="0.0000018" iyy="0.00158958" iyz="-0.00000133" izz="0.00172902"/>
+    </inertial>
+    <visual name="mesh_0">
+      <geometry>
+        <mesh filename="package://spot_description/meshes/mesh_0_4.obj"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="fl_uleg">
+    <inertial>
+      <origin xyz="0.00214442 -0.01110184 -0.07881204" rpy="0 0 0"/>
+      <mass value="2.25620365"/>
+      <inertia ixx="0.02692879" ixy="-0.00000269" ixz="-0.00046364" iyy="0.02583514" iyz="-0.00209382" izz="0.00318752"/>
+    </inertial>
+    <visual name="mesh_0">
+      <geometry>
+        <mesh filename="package://spot_description/meshes/mesh_0_5.obj"/>
+      </geometry>
+    </visual>
+    <collision name="mesh_0_body">
+      <origin xyz="0 -0.00000001 -0.115" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.035" length="0.3"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3, "radius": 0.035, "role": "body", "source_prim_name": "mesh_0", "type": "Capsule"} -->
+    </collision>
+    <collision name="mesh_0_top_cap">
+      <origin xyz="0 -0.00000001 0.035" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.035"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3, "radius": 0.035, "role": "top_cap", "source_prim_name": "mesh_0", "type": "Capsule"} -->
+    </collision>
+    <collision name="mesh_0_bottom_cap">
+      <origin xyz="0 -0.00000001 -0.265" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.035"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3, "radius": 0.035, "role": "bottom_cap", "source_prim_name": "mesh_0", "type": "Capsule"} -->
+    </collision>
+  </link>
+  <link name="fr_uleg">
+    <inertial>
+      <origin xyz="0.00214442 0.01110184 -0.07881204" rpy="0 0 0"/>
+      <mass value="2.25620365"/>
+      <inertia ixx="0.02692879" ixy="0.00000269" ixz="-0.00046364" iyy="0.02583514" iyz="0.00209382" izz="0.00318752"/>
+    </inertial>
+    <visual name="mesh_0">
+      <geometry>
+        <mesh filename="package://spot_description/meshes/mesh_0_6.obj"/>
+      </geometry>
+    </visual>
+    <collision name="mesh_0_body">
+      <origin xyz="0 0.00000001 -0.115" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.035" length="0.3"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3, "radius": 0.035, "role": "body", "source_prim_name": "mesh_0", "type": "Capsule"} -->
+    </collision>
+    <collision name="mesh_0_top_cap">
+      <origin xyz="0 0.00000001 0.035" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.035"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3, "radius": 0.035, "role": "top_cap", "source_prim_name": "mesh_0", "type": "Capsule"} -->
+    </collision>
+    <collision name="mesh_0_bottom_cap">
+      <origin xyz="0 0.00000001 -0.265" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.035"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3, "radius": 0.035, "role": "bottom_cap", "source_prim_name": "mesh_0", "type": "Capsule"} -->
+    </collision>
+  </link>
+  <link name="hl_uleg">
+    <inertial>
+      <origin xyz="0.00214442 -0.01110184 -0.07881204" rpy="0 0 0"/>
+      <mass value="2.25620365"/>
+      <inertia ixx="0.02692879" ixy="-0.00000269" ixz="-0.00046364" iyy="0.02583514" iyz="-0.00209382" izz="0.00318752"/>
+    </inertial>
+    <visual name="mesh_0">
+      <geometry>
+        <mesh filename="package://spot_description/meshes/mesh_0_7.obj"/>
+      </geometry>
+    </visual>
+    <collision name="mesh_0_body">
+      <origin xyz="0 -0.00000001 -0.115" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.035" length="0.3"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3, "radius": 0.035, "role": "body", "source_prim_name": "mesh_0", "type": "Capsule"} -->
+    </collision>
+    <collision name="mesh_0_top_cap">
+      <origin xyz="0 -0.00000001 0.035" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.035"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3, "radius": 0.035, "role": "top_cap", "source_prim_name": "mesh_0", "type": "Capsule"} -->
+    </collision>
+    <collision name="mesh_0_bottom_cap">
+      <origin xyz="0 -0.00000001 -0.265" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.035"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3, "radius": 0.035, "role": "bottom_cap", "source_prim_name": "mesh_0", "type": "Capsule"} -->
+    </collision>
+  </link>
+  <link name="hr_uleg">
+    <inertial>
+      <origin xyz="0.00214442 0.01110184 -0.07881204" rpy="0 0 0"/>
+      <mass value="2.25620365"/>
+      <inertia ixx="0.02692879" ixy="0.00000269" ixz="-0.00046364" iyy="0.02583514" iyz="0.00209382" izz="0.00318752"/>
+    </inertial>
+    <visual name="mesh_0">
+      <geometry>
+        <mesh filename="package://spot_description/meshes/mesh_0_8.obj"/>
+      </geometry>
+    </visual>
+    <collision name="mesh_0_body">
+      <origin xyz="0 0.00000001 -0.115" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.035" length="0.3"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3, "radius": 0.035, "role": "body", "source_prim_name": "mesh_0", "type": "Capsule"} -->
+    </collision>
+    <collision name="mesh_0_top_cap">
+      <origin xyz="0 0.00000001 0.035" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.035"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3, "radius": 0.035, "role": "top_cap", "source_prim_name": "mesh_0", "type": "Capsule"} -->
+    </collision>
+    <collision name="mesh_0_bottom_cap">
+      <origin xyz="0 0.00000001 -0.265" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.035"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3, "radius": 0.035, "role": "bottom_cap", "source_prim_name": "mesh_0", "type": "Capsule"} -->
+    </collision>
+  </link>
+  <link name="fl_lleg">
+    <inertial>
+      <origin xyz="0.0059736 0 -0.17466427" rpy="0 0 0"/>
+      <mass value="0.33000001"/>
+      <inertia ixx="0.00701356" ixy="0" ixz="-0.00006607" iyy="0.00709946" iyz="0" izz="0.00014529"/>
+    </inertial>
+    <visual name="mesh_0">
+      <geometry>
+        <mesh filename="package://spot_description/meshes/mesh_0_9.obj"/>
+      </geometry>
+    </visual>
+    <collision name="mesh_1_body">
+      <origin xyz="0.01050001 0 -0.15000001" rpy="0 -0.04500237 0"/>
+      <geometry>
+        <cylinder radius="0.015" length="0.34999999"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3499999940395355, "radius": 0.014999999664723873, "role": "body", "source_prim_name": "mesh_1", "type": "Capsule"} -->
+    </collision>
+    <collision name="mesh_1_top_cap">
+      <origin xyz="0.00262725 0 0.02482281" rpy="0 -0.04500237 0"/>
+      <geometry>
+        <sphere radius="0.015"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3499999940395355, "radius": 0.014999999664723873, "role": "top_cap", "source_prim_name": "mesh_1", "type": "Capsule"} -->
+    </collision>
+    <collision name="mesh_1_bottom_cap">
+      <origin xyz="0.01837276 0 -0.32482283" rpy="0 -0.04500237 0"/>
+      <geometry>
+        <sphere radius="0.015"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3499999940395355, "radius": 0.014999999664723873, "role": "bottom_cap", "source_prim_name": "mesh_1", "type": "Capsule"} -->
+    </collision>
+  </link>
+  <link name="fr_lleg">
+    <inertial>
+      <origin xyz="0.0059736 0 -0.17466427" rpy="0 0 0"/>
+      <mass value="0.33000001"/>
+      <inertia ixx="0.00701356" ixy="0" ixz="-0.00006607" iyy="0.00709946" iyz="0" izz="0.00014529"/>
+    </inertial>
+    <visual name="mesh_0">
+      <geometry>
+        <mesh filename="package://spot_description/meshes/mesh_0_9.obj"/>
+      </geometry>
+    </visual>
+    <collision name="mesh_1_body">
+      <origin xyz="0.01050001 0 -0.15000001" rpy="0 -0.04500237 0"/>
+      <geometry>
+        <cylinder radius="0.015" length="0.34999999"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3499999940395355, "radius": 0.014999999664723873, "role": "body", "source_prim_name": "mesh_1", "type": "Capsule"} -->
+    </collision>
+    <collision name="mesh_1_top_cap">
+      <origin xyz="0.00262725 0 0.02482281" rpy="0 -0.04500237 0"/>
+      <geometry>
+        <sphere radius="0.015"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3499999940395355, "radius": 0.014999999664723873, "role": "top_cap", "source_prim_name": "mesh_1", "type": "Capsule"} -->
+    </collision>
+    <collision name="mesh_1_bottom_cap">
+      <origin xyz="0.01837276 0 -0.32482283" rpy="0 -0.04500237 0"/>
+      <geometry>
+        <sphere radius="0.015"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3499999940395355, "radius": 0.014999999664723873, "role": "bottom_cap", "source_prim_name": "mesh_1", "type": "Capsule"} -->
+    </collision>
+  </link>
+  <link name="hl_lleg">
+    <inertial>
+      <origin xyz="0.0059736 0 -0.17466427" rpy="0 0 0"/>
+      <mass value="0.33000001"/>
+      <inertia ixx="0.00701356" ixy="0" ixz="-0.00006607" iyy="0.00709946" iyz="0" izz="0.00014529"/>
+    </inertial>
+    <visual name="mesh_0">
+      <geometry>
+        <mesh filename="package://spot_description/meshes/mesh_0_9.obj"/>
+      </geometry>
+    </visual>
+    <collision name="mesh_1_body">
+      <origin xyz="0.01050001 0 -0.15000001" rpy="0 -0.04500237 0"/>
+      <geometry>
+        <cylinder radius="0.015" length="0.34999999"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3499999940395355, "radius": 0.014999999664723873, "role": "body", "source_prim_name": "mesh_1", "type": "Capsule"} -->
+    </collision>
+    <collision name="mesh_1_top_cap">
+      <origin xyz="0.00262725 0 0.02482281" rpy="0 -0.04500237 0"/>
+      <geometry>
+        <sphere radius="0.015"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3499999940395355, "radius": 0.014999999664723873, "role": "top_cap", "source_prim_name": "mesh_1", "type": "Capsule"} -->
+    </collision>
+    <collision name="mesh_1_bottom_cap">
+      <origin xyz="0.01837276 0 -0.32482283" rpy="0 -0.04500237 0"/>
+      <geometry>
+        <sphere radius="0.015"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3499999940395355, "radius": 0.014999999664723873, "role": "bottom_cap", "source_prim_name": "mesh_1", "type": "Capsule"} -->
+    </collision>
+  </link>
+  <link name="hr_lleg">
+    <inertial>
+      <origin xyz="0.0059736 0 -0.17466427" rpy="0 0 0"/>
+      <mass value="0.33000001"/>
+      <inertia ixx="0.00701356" ixy="0" ixz="-0.00006607" iyy="0.00709946" iyz="0" izz="0.00014529"/>
+    </inertial>
+    <visual name="mesh_0">
+      <geometry>
+        <mesh filename="package://spot_description/meshes/mesh_0_9.obj"/>
+      </geometry>
+    </visual>
+    <collision name="mesh_1_body">
+      <origin xyz="0.01050001 0 -0.15000001" rpy="0 -0.04500237 0"/>
+      <geometry>
+        <cylinder radius="0.015" length="0.34999999"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3499999940395355, "radius": 0.014999999664723873, "role": "body", "source_prim_name": "mesh_1", "type": "Capsule"} -->
+    </collision>
+    <collision name="mesh_1_top_cap">
+      <origin xyz="0.00262725 0 0.02482281" rpy="0 -0.04500237 0"/>
+      <geometry>
+        <sphere radius="0.015"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3499999940395355, "radius": 0.014999999664723873, "role": "top_cap", "source_prim_name": "mesh_1", "type": "Capsule"} -->
+    </collision>
+    <collision name="mesh_1_bottom_cap">
+      <origin xyz="0.01837276 0 -0.32482283" rpy="0 -0.04500237 0"/>
+      <geometry>
+        <sphere radius="0.015"/>
+      </geometry>
+      <!-- isaac:source_geometry {"axis": "Z", "height": 0.3499999940395355, "radius": 0.014999999664723873, "role": "bottom_cap", "source_prim_name": "mesh_1", "type": "Capsule"} -->
+    </collision>
+  </link>
+  <link name="fl_foot">
+    <inertial>
+      <mass value="0.000001"/>
+      <inertia ixx="0" ixy="0" ixz="0" iyy="0" iyz="0" izz="0"/>
+    </inertial>
+    <collision name="mesh_0">
+      <origin xyz="0 0 0.00000003" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.035"/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="fr_foot">
+    <inertial>
+      <mass value="0.000001"/>
+      <inertia ixx="0" ixy="0" ixz="0" iyy="0" iyz="0" izz="0"/>
+    </inertial>
+    <collision name="mesh_0">
+      <origin xyz="0 0 0.00000003" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.035"/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="hl_foot">
+    <inertial>
+      <mass value="0.000001"/>
+      <inertia ixx="0" ixy="0" ixz="0" iyy="0" iyz="0" izz="0"/>
+    </inertial>
+    <collision name="mesh_0">
+      <origin xyz="0 0 0.00000003" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.035"/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="hr_foot">
+    <inertial>
+      <mass value="0.000001"/>
+      <inertia ixx="0" ixy="0" ixz="0" iyy="0" iyz="0" izz="0"/>
+    </inertial>
+    <collision name="mesh_0">
+      <origin xyz="0 0 0.00000003" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.035"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="floating_base" type="floating">
+    <parent link="world"/>
+    <child link="base_link"/>
+  </joint>
+  <joint name="fl_hx" type="revolute">
+    <origin xyz="0.29785001 0.055 0" rpy="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="fl_hip"/>
+    <axis xyz="1 0 0"/>
+    <limit effort="45.0" lower="-0.78539796" upper="0.78539796" velocity="100.00000303"/>
+    <dynamics friction="0"/>
+    <!-- isaac:source_drive {"armature": 0.0, "drive": {"damping": 1.5, "max_force": 45.0, "stiffness": 60.0, "target_position": 5.730000019073486}, "instance": "angular", "source": "physx"} -->
+  </joint>
+  <joint name="fr_hx" type="revolute">
+    <origin xyz="0.29785001 -0.055 0" rpy="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="fr_hip"/>
+    <axis xyz="1 0 0"/>
+    <limit effort="45.0" lower="-0.78539796" upper="0.78539796" velocity="100.00000303"/>
+    <dynamics friction="0"/>
+    <!-- isaac:source_drive {"armature": 0.0, "drive": {"damping": 1.5, "max_force": 45.0, "stiffness": 60.0, "target_position": -5.730000019073486}, "instance": "angular", "source": "physx"} -->
+  </joint>
+  <joint name="hl_hx" type="revolute">
+    <origin xyz="-0.29785001 0.055 0" rpy="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="hl_hip"/>
+    <axis xyz="1 0 0"/>
+    <limit effort="45.0" lower="-0.78539796" upper="0.78539796" velocity="100.00000303"/>
+    <dynamics friction="0"/>
+    <!-- isaac:source_drive {"armature": 0.0, "drive": {"damping": 1.5, "max_force": 45.0, "stiffness": 60.0, "target_position": 5.730000019073486}, "instance": "angular", "source": "physx"} -->
+  </joint>
+  <joint name="hr_hx" type="revolute">
+    <origin xyz="-0.29785001 -0.055 0" rpy="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="hr_hip"/>
+    <axis xyz="1 0 0"/>
+    <limit effort="45.0" lower="-0.78539796" upper="0.78539796" velocity="100.00000303"/>
+    <dynamics friction="0"/>
+    <!-- isaac:source_drive {"armature": 0.0, "drive": {"damping": 1.5, "max_force": 45.0, "stiffness": 60.0, "target_position": -5.730000019073486}, "instance": "angular", "source": "physx"} -->
+  </joint>
+  <joint name="fl_hy" type="revolute">
+    <origin xyz="0 0.110945 0" rpy="0 0 0"/>
+    <parent link="fl_hip"/>
+    <child link="fl_uleg"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="45.0" lower="-0.89884496" upper="2.29510797" velocity="100.00000303"/>
+    <dynamics friction="0"/>
+    <!-- isaac:source_drive {"armature": 0.0, "drive": {"damping": 1.5, "max_force": 45.0, "stiffness": 60.0, "target_position": 51.56999969482422}, "instance": "angular", "source": "physx"} -->
+  </joint>
+  <joint name="fr_hy" type="revolute">
+    <origin xyz="0 -0.110945 0" rpy="0 0 0"/>
+    <parent link="fr_hip"/>
+    <child link="fr_uleg"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="45.0" lower="-0.89884496" upper="2.29510797" velocity="100.00000303"/>
+    <dynamics friction="0"/>
+    <!-- isaac:source_drive {"armature": 0.0, "drive": {"damping": 1.5, "max_force": 45.0, "stiffness": 60.0, "target_position": 51.56999969482422}, "instance": "angular", "source": "physx"} -->
+  </joint>
+  <joint name="hl_hy" type="revolute">
+    <origin xyz="0 0.110945 0" rpy="0 0 0"/>
+    <parent link="hl_hip"/>
+    <child link="hl_uleg"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="45.0" lower="-0.89884496" upper="2.29510797" velocity="100.00000303"/>
+    <dynamics friction="0"/>
+    <!-- isaac:source_drive {"armature": 0.0, "drive": {"damping": 1.5, "max_force": 45.0, "stiffness": 60.0, "target_position": 63.11000061035156}, "instance": "angular", "source": "physx"} -->
+  </joint>
+  <joint name="hr_hy" type="revolute">
+    <origin xyz="0 -0.110945 0" rpy="0 0 0"/>
+    <parent link="hr_hip"/>
+    <child link="hr_uleg"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="45.0" lower="-0.89884496" upper="2.29510797" velocity="100.00000303"/>
+    <dynamics friction="0"/>
+    <!-- isaac:source_drive {"armature": 0.0, "drive": {"damping": 1.5, "max_force": 45.0, "stiffness": 60.0, "target_position": 63.11000061035156}, "instance": "angular", "source": "physx"} -->
+  </joint>
+  <joint name="fl_kn" type="revolute">
+    <origin xyz="0.025 -0.00000001 -0.32049999" rpy="0 0 0"/>
+    <parent link="fl_uleg"/>
+    <child link="fl_lleg"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="115.0" lower="-2.79289991" upper="-0.24709999" velocity="100.00000303"/>
+    <dynamics friction="0"/>
+    <!-- isaac:source_drive {"armature": 0.0, "drive": {"damping": 1.5, "max_force": 115.0, "stiffness": 60.0, "target_position": -86.11000061035156}, "instance": "angular", "source": "physx"} -->
+  </joint>
+  <joint name="fr_kn" type="revolute">
+    <origin xyz="0.025 0.00000001 -0.32049999" rpy="0 0 0"/>
+    <parent link="fr_uleg"/>
+    <child link="fr_lleg"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="115.0" lower="-2.79289991" upper="-0.24709999" velocity="100.00000303"/>
+    <dynamics friction="0"/>
+    <!-- isaac:source_drive {"armature": 0.0, "drive": {"damping": 1.5, "max_force": 115.0, "stiffness": 60.0, "target_position": -86.11000061035156}, "instance": "angular", "source": "physx"} -->
+  </joint>
+  <joint name="hl_kn" type="revolute">
+    <origin xyz="0.025 -0.00000001 -0.32049999" rpy="0 0 0"/>
+    <parent link="hl_uleg"/>
+    <child link="hl_lleg"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="115.0" lower="-2.79289991" upper="-0.24709999" velocity="100.00000303"/>
+    <dynamics friction="0"/>
+    <!-- isaac:source_drive {"armature": 0.0, "drive": {"damping": 1.5, "max_force": 115.0, "stiffness": 60.0, "target_position": -86.11000061035156}, "instance": "angular", "source": "physx"} -->
+  </joint>
+  <joint name="hr_kn" type="revolute">
+    <origin xyz="0.025 0.00000001 -0.32049999" rpy="0 0 0"/>
+    <parent link="hr_uleg"/>
+    <child link="hr_lleg"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="115.0" lower="-2.79289991" upper="-0.24709999" velocity="100.00000303"/>
+    <dynamics friction="0"/>
+    <!-- isaac:source_drive {"armature": 0.0, "drive": {"damping": 1.5, "max_force": 115.0, "stiffness": 60.0, "target_position": -86.11000061035156}, "instance": "angular", "source": "physx"} -->
+  </joint>
+  <joint name="fl_ank" type="fixed">
+    <origin xyz="0.00000001 0 -0.33649999" rpy="0 0 0"/>
+    <parent link="fl_lleg"/>
+    <child link="fl_foot"/>
+  </joint>
+  <joint name="fr_ank" type="fixed">
+    <origin xyz="0.00000001 0 -0.33649999" rpy="0 0 0"/>
+    <parent link="fr_lleg"/>
+    <child link="fr_foot"/>
+  </joint>
+  <joint name="hl_ank" type="fixed">
+    <origin xyz="0.00000001 0 -0.33649999" rpy="0 0 0"/>
+    <parent link="hl_lleg"/>
+    <child link="hl_foot"/>
+  </joint>
+  <joint name="hr_ank" type="fixed">
+    <origin xyz="0.00000001 0 -0.33649999" rpy="0 0 0"/>
+    <parent link="hr_lleg"/>
+    <child link="hr_foot"/>
+  </joint>
+</robot>

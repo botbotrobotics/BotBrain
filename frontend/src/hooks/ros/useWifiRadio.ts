@@ -4,15 +4,20 @@ import { useState, useCallback } from 'react';
 import * as ROSLIB from 'roslib';
 import { useRobotConnection } from '@/contexts/RobotConnectionContext';
 
+export interface WifiRadioToggleResult {
+  success: boolean;
+  enabled: boolean;
+  message: string;
+}
+
 export function useWifiRadio() {
   const { connection } = useRobotConnection();
   const [isToggling, setIsToggling] = useState(false);
   const [savedNetworks, setSavedNetworks] = useState<string[]>([]);
-  const [fourGStatus, setFourGStatus] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
 
   // Toggle WiFi radio on/off
-  const toggleWifiRadio = useCallback(async (enable: boolean): Promise<boolean> => {
+  const toggleWifiRadio = useCallback(async (enable: boolean): Promise<WifiRadioToggleResult> => {
     setIsToggling(true);
     setError(null);
 
@@ -66,7 +71,15 @@ export function useWifiRadio() {
           }
 
           if (parsedResponse && parsedResponse.success) {
-            resolve(true);
+            // Parse actual radio state from message, e.g. 'wifi radio: enabled (ok)'
+            const message = typeof parsedResponse.message === 'string' ? parsedResponse.message : '';
+            let enabled = enable;
+            if (/disabled/i.test(message)) {
+              enabled = false;
+            } else if (/enabled/i.test(message)) {
+              enabled = true;
+            }
+            resolve({ success: true, enabled, message });
           } else {
             const errorMsg = parsedResponse?.message || 'Failed to toggle WiFi radio';
             setError(errorMsg);
@@ -176,143 +189,6 @@ export function useWifiRadio() {
     });
   }, [connection]);
 
-  // Check 4G status
-  const check4GStatus = useCallback(async (): Promise<string> => {
-    setError(null);
-
-    return new Promise((resolve, reject) => {
-      if (!connection.ros || !connection.online) {
-        const errorMsg = 'Not connected to robot';
-        setError(errorMsg);
-        reject(new Error(errorMsg));
-        return;
-      }
-
-      const service = new ROSLIB.Service({
-        ros: connection.ros,
-        name: '/check_4g',
-        serviceType: 'std_srvs/srv/Trigger'
-      });
-
-      if (!service) {
-        const errorMsg = 'Failed to connect to 4G check service';
-        setError(errorMsg);
-        reject(new Error(errorMsg));
-        return;
-      }
-
-      const request = {};
-
-      // Add timeout for service call
-      const timeoutId = setTimeout(() => {
-        console.log('4G status timeout - service not responding');
-        setFourGStatus('');
-        resolve('');
-      }, 10000); // 10 second timeout
-
-      service.callService(
-        request,
-        (response: any) => {
-          clearTimeout(timeoutId);
-
-          // Handle string responses
-          let parsedResponse = response;
-          if (typeof response === 'string') {
-            try {
-              parsedResponse = JSON.parse(response);
-            } catch (e) {
-              parsedResponse = { success: true, message: response };
-            }
-          }
-
-          if (parsedResponse && (parsedResponse.success || parsedResponse.message || parsedResponse.table)) {
-            // Parse the data which contains interface status
-            // Format: "interface UP/DOWN [IP]"
-            const status = parsedResponse.table || parsedResponse.message || '';
-            setFourGStatus(status);
-            resolve(status);
-          } else {
-            const errorMsg = '4G interface not configured';
-            setError(errorMsg);
-            reject(new Error(errorMsg));
-          }
-        },
-        (error: string) => {
-          clearTimeout(timeoutId);
-          const errorMsg = `Failed to check 4G status: ${error}`;
-          setError(errorMsg);
-          reject(new Error(errorMsg));
-        }
-      );
-    });
-  }, [connection]);
-
-  // Update network status file
-  const updateNetworkStatus = useCallback(async (): Promise<boolean> => {
-    setError(null);
-
-    return new Promise((resolve, reject) => {
-      if (!connection.ros || !connection.online) {
-        const errorMsg = 'Not connected to robot';
-        setError(errorMsg);
-        reject(new Error(errorMsg));
-        return;
-      }
-
-      const service = new ROSLIB.Service({
-        ros: connection.ros,
-        name: '/update_network_status',
-        serviceType: 'std_srvs/srv/Trigger'
-      });
-
-      if (!service) {
-        const errorMsg = 'Failed to connect to network status service';
-        setError(errorMsg);
-        reject(new Error(errorMsg));
-        return;
-      }
-
-      const request = {};
-
-      // Add timeout for service call
-      const timeoutId = setTimeout(() => {
-        console.log('Network status update timeout - service not responding');
-        resolve(false);
-      }, 10000); // 10 second timeout
-
-      service.callService(
-        request,
-        (response: any) => {
-          clearTimeout(timeoutId);
-
-          // Handle string responses
-          let parsedResponse = response;
-          if (typeof response === 'string') {
-            try {
-              parsedResponse = JSON.parse(response);
-            } catch (e) {
-              parsedResponse = { success: false, message: response };
-            }
-          }
-
-          if (parsedResponse && parsedResponse.success) {
-            resolve(true);
-          } else {
-            const errorMsg = parsedResponse?.message || 'Failed to update network status';
-            setError(errorMsg);
-            reject(new Error(errorMsg));
-          }
-        },
-        (error: string) => {
-          clearTimeout(timeoutId);
-          const errorMsg = `Failed to update status: ${error}`;
-          setError(errorMsg);
-          reject(new Error(errorMsg));
-        }
-      );
-    });
-  }, [connection]);
-
   const clearError = useCallback(() => {
     setError(null);
   }, []);
@@ -320,12 +196,9 @@ export function useWifiRadio() {
   return {
     isToggling,
     savedNetworks,
-    fourGStatus,
     error,
     toggleWifiRadio,
     getSavedNetworks,
-    check4GStatus,
-    updateNetworkStatus,
     clearError
   };
 }

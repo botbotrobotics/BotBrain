@@ -1,6 +1,8 @@
 'use client';
 
+import { PAGE_SCROLL_CLASS } from '@/components/robot-command-bar';
 import { useEffect } from 'react';
+import { useLanguage } from '@/contexts/LanguageContext';
 import WelcomeSection from './components/WelcomeSection';
 import EnhancedQuickStats from './components/EnhancedQuickStats';
 import ActivityHeatmap from './components/ActivityHeatmap';
@@ -9,13 +11,15 @@ import CompactQuickAccess from './components/CompactQuickAccess';
 import RobotFleetSection from './components/RobotFleetSection';
 
 export default function DashboardPage() {
+  const { t } = useLanguage();
+
   useEffect(() => {
     // Set page title
-    document.title = 'Dashboard - BotBot';
-  }, []);
+    document.title = t('pageTitles', 'dashboard');
+  }, [t]);
 
   return (
-    <div className="h-screen overflow-y-auto bg-gradient-to-b from-transparent to-purple-50/10 dark:to-purple-900/5">
+    <div className={`h-screen overflow-y-auto bg-gradient-to-b from-transparent to-purple-50/10 dark:to-purple-900/5 ${PAGE_SCROLL_CLASS}`}>
       {/* Main content */}
       <div className="p-4 sm:p-6 lg:p-8">
         <div className="max-w-[2000px] mx-auto space-y-5 lg:space-y-6">
